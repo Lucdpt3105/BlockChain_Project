@@ -1,0 +1,9 @@
+node_modules/
+artifacts/
+cache/
+coverage/
+ignition/deployments/
+frontend/Counter.json
+.env
+.env.*
+!.env.example
