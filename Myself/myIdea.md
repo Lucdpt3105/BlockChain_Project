@@ -8,7 +8,7 @@ Hệ thống áp dụng mô hình Modular Monolith cho phần Backend và DApp c
 • Lớp Xử lý Nghiệp vụ (Backend): Express.js tổ chức theo từng Module độc lập, vừa phục vụ API tốc độ cao, vừa chạy tiến trình ngầm (Event Listener) để đồng bộ dữ liệu từ Blockchain về Database.
 • Lớp Dữ liệu (Web2 Storage): PostgreSQL lưu dữ liệu tác phẩm, người dùng, listing và giao dịch. MVP chưa cần Redis.
 • Lớp Tài sản & Lưu trữ Phi tập trung (Web3 Storage & Logic): Pinata (IPFS) lưu trữ metadata và file ảnh; Smart Contract (Solidity) trên mạng Ethereum Sepolia quản lý quyền sở hữu NFT và thanh toán bằng Sepolia ETH.
-
+Project cũng phải thiết kế chuẩn SEO nextjs
 2. Tech Stack & Hệ sinh thái Thư viện Chuẩn
 
 Mọi tác vụ kỹ thuật đều sử dụng thư viện chuẩn công nghiệp thay vì viết code thủ công:

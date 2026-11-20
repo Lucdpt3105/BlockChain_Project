@@ -1,0 +1,73 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum ArtworkStatus {
+  DRAFT
+  PENDING
+  LISTED
+  SOLD
+  CANCELED
+}
+
+model User {
+  id           String        @id @default(uuid())
+  walletAddress String       @unique
+  username     String?
+  bio          String?
+  avatarUrl    String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  createdArtworks Artwork[]  @relation("ArtistArtworks")
+  ownedArtworks   Artwork[]  @relation("OwnerArtworks")
+  soldTransactions Transaction[] @relation("SellerTransactions")
+  boughtTransactions Transaction[] @relation("BuyerTransactions")
+}
+
+model Artwork {
+  id              String        @id @default(uuid())
+  title           String
+  description     String?
+  price           Decimal       @db.Decimal(36, 18) // Giá theo ETH (hỗ trợ tới 18 chữ số thập phân)
+  thumbnailUrl    String        // Ảnh preview nhẹ / watermark lưu trữ phục vụ web
+  originalIpfsCid String        // Mã CID của ảnh gốc trên IPFS
+  metadataIpfsCid String?       // Mã CID của file metadata JSON trên IPFS
+  tokenId         Int?          @unique // Token ID sau khi mint trên Smart Contract
+  status          ArtworkStatus @default(DRAFT)
+  
+  artistId        String
+  artist          User          @relation("ArtistArtworks", fields: [artistId], references: [id])
+  
+  ownerId         String
+  owner           User          @relation("OwnerArtworks", fields: [ownerId], references: [id])
+
+  transactions    Transaction[]
+
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+}
+
+model Transaction {
+  id          String    @id @default(uuid())
+  txHash      String    @unique
+  blockNumber Int?
+  price       Decimal   @db.Decimal(36, 18)
+  
+  artworkId   String
+  artwork     Artwork   @relation(fields: [artworkId], references: [id])
+  
+  sellerId    String
+  seller      User      @relation("SellerTransactions", fields: [sellerId], references: [id])
+  
+  buyerId     String
+  buyer       User      @relation("BuyerTransactions", fields: [buyerId], references: [id])
+
+  createdAt   DateTime  @default(now())
+}
+

@@ -1,9 +1,9 @@
-node_modules
+node_modules/
+artifacts/
+cache/
+coverage/
+ignition/deployments/
+frontend/Counter.json
 .env
-coverage
-coverage.json
-typechain
-
-#Hardhat files
-cache
-artifacts
+.env.*
+!.env.example
