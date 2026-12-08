@@ -14,6 +14,9 @@ cache/
 typechain/
 typechain-types/
 
+# Explicit local development artwork storage
+backend/uploads/local/
+
 # Backend uploads
 backend/uploads/temp/*
 !backend/uploads/temp/.gitkeep

@@ -1,0 +1,17 @@
+const path = require('path');
+require('dotenv').config({path:path.resolve(__dirname,'../.env')});
+require('./local-config.cjs');
+const url = new URL(process.env.DATABASE_URL || 'http://missing');
+if (!['localhost','127.0.0.1'].includes(url.hostname)) throw new Error('Local runner requires a loopback DATABASE_URL.');
+process.env.RPC_URL='http://127.0.0.1:8545';
+process.env.CLIENT_URL='http://127.0.0.1:3000';
+process.env.PORT=process.env.LOCAL_API_PORT || '4002';
+process.env.PUBLIC_API_URL=`http://127.0.0.1:${process.env.PORT}`;
+process.env.STORAGE_MODE='local';
+process.env.CHAIN_ID='31337';
+process.env.NFT_CONTRACT_ADDRESS='';
+process.env.MARKETPLACE_CONTRACT_ADDRESS='';
+process.env.PINATA_API_KEY='';
+process.env.PINATA_SECRET_API_KEY='';
+process.env.NODE_ENV='development';
+require('../dist/server.js');

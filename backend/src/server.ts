@@ -7,7 +7,8 @@ import path from "path";
 import authRoutes from "./modules/auth/auth.routes";
 import artworksRoutes from "./modules/artworks/artworks.routes";
 import usersRoutes from "./modules/users/users.routes";
-import { startBlockchainListener } from "./listeners/blockchainListener";
+import { NextFunction } from "express";
+import rateLimit from "express-rate-limit";
 
 dotenv.config();
 
@@ -22,7 +23,8 @@ app.use(
     credentials: true,
   })
 );
-app.use(express.json());
+app.use(express.json({ limit: "32kb" }));
+app.use("/api", rateLimit({ windowMs: 60000, limit: 120 }));
 app.use(express.urlencoded({ extended: true }));
 
 // Phục vụ ảnh tĩnh (thumbnails nén và local IPFS simulator)
@@ -43,6 +45,11 @@ app.get("/health", (_req: Request, res: Response) => {
   });
 });
 
+app.use((_req: Request, res: Response) => { res.status(404).json({ error: "Không tìm thấy API." }); });
+app.use((error: any, _req: Request, res: Response, _next: NextFunction) => {
+  res.status(error.code === "LIMIT_FILE_SIZE" ? 413 : 400).json({ error: error.code === "LIMIT_FILE_SIZE" ? "Ảnh tối đa 25 MB." : "Yêu cầu không hợp lệ. Hãy kiểm tra tệp và thử lại." });
+});
+
 // Khởi chạy Server
 app.listen(PORT, () => {
   console.log(`=======================================================`);
@@ -50,8 +57,8 @@ app.listen(PORT, () => {
   console.log(`🖼️ [Uploads] Serving processed images at http://localhost:${PORT}/uploads`);
   console.log(`=======================================================`);
 
-  // Khởi động tiến trình lắng nghe sự kiện Blockchain
-  startBlockchainListener();
+  // Reconciliation on gallery refresh and explicit receipt sync replaces the old
+  // fire-and-forget listener; it also catches sales missed during downtime.
 });
 
 export default app;
