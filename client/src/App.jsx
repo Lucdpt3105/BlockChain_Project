@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import {
   CollectionSection,
+  AssistantChat,
   CreateArtworkPanel,
   FeedbackBanner,
   Footer,
@@ -117,6 +118,7 @@ const App = () => {
       </div>
 
       <Footer />
+      <AssistantChat />
     </div>
   );
 };
