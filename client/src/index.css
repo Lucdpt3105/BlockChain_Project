@@ -19,6 +19,8 @@ button, a { transition: background .18s, color .18s, border-color .18s; }
 .welcome-surface { background: radial-gradient(ellipse at 54% 0%, rgba(47, 64, 116, .52), transparent 50%), radial-gradient(ellipse at 100% 8%, rgba(114, 36, 69, .38), transparent 42%); }
 .site-header { display: flex; align-items: center; justify-content: space-between; gap: 32px; min-height: 112px; }
 .brand { display: inline-flex; align-items: center; min-height: 44px; font-size: 25px; font-weight: 600; letter-spacing: -1px; }
+.brand-logo { height: 32px; width: auto; display: block; object-fit: contain; }
+.brand-logo.footer-logo { height: 24px; }
 .brand-mark { font-size: 30px; margin-right: 8px; }
 .brand-dot { color: #8fa6ff; }
 .site-header nav { display: flex; gap: 32px; margin-left: auto; }
@@ -31,7 +33,10 @@ button, a { transition: background .18s, color .18s, border-color .18s; }
 .secondary:hover:not(:disabled) { background: #282b43; border-color: #737a9c; }
 .quiet { background: transparent; color: #d5d5e1; }
 .quiet:hover { background: #ffffff09; }
-.connected-wallet { font-size: 14px; color: #d4dcff; padding: 12px 16px; border: 1px solid #ffffff26; border-radius: 28px; }
+.wallet-status { display: flex; align-items: center; gap: 8px; }
+.wallet-balance { font-size: 13px; font-weight: 600; color: #a5b6ff; padding: 10px 14px; border-radius: 28px; background: #1c223b; border: 1px solid #2e375f; white-space: nowrap; }
+.connected-wallet { font-size: 14px; color: #d4dcff; padding: 12px 16px; border: 1px solid #ffffff26; border-radius: 28px; background: transparent; }
+.connected-wallet:hover { background: #ffffff0c; border-color: #7f99ff; }
 .hero { display: grid; grid-template-columns: 1.15fr 1fr; align-items: center; gap: 64px; padding: 72px 0 96px; }
 .network-label, .section-index { color: #aaaec5; font-size: 12px; letter-spacing: .08em; }
 h1 { font-size: clamp(40px, 4.4vw, 60px); line-height: 1.15; font-weight: 400; letter-spacing: -.045em; margin-top: 24px; }
@@ -60,8 +65,39 @@ h2 { font-size: 28px; letter-spacing: -.035em; font-weight: 400; margin-top: 8px
 .icon-button:hover:not(:disabled) { background: #ffffff0c; }
 label { display: block; font-size: 14px; margin: 24px 0 8px; }
 .create-panel form p { font-size: 12px; color: #b5b7ca; margin-bottom: 16px; }
-input { width: 100%; min-width: 0; padding: 12px 16px; min-height: 48px; border: 1px solid #4a506c; border-radius: 8px; background: #ffffff08; color: #f4f3f8; }
-input::placeholder { color: #a4a5b8; }
+input,
+input[type="text"],
+input[type="number"],
+input[type="search"],
+textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 12px 16px;
+  min-height: 48px;
+  border: 1px solid #4a506c;
+  border-radius: 8px;
+  background-color: #161826;
+  color: #f4f3f8;
+  caret-color: #a5b6ff;
+}
+input[type="file"] {
+  padding: 10px 12px;
+  background-color: #161826;
+  color: #d5d5e1;
+}
+input:focus,
+input[type="text"]:focus,
+input[type="number"]:focus,
+textarea:focus {
+  outline: none;
+  border-color: #7f99ff;
+  box-shadow: 0 0 0 2px rgba(127, 153, 255, 0.25);
+  background-color: #1b1e30;
+}
+input::placeholder { color: #8c90aa; }
+.artwork-description { margin-bottom: 8px; color: #d5d5e1; line-height: 1.5; }
+.loading-icon { animation: spin 0.9s linear infinite; }
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 .mint-fields { display: flex; gap: 16px; }
 .text-link { display: inline-flex; align-items: center; min-height: 44px; gap: 8px; color: #b5c3ff; font-size: 13px; border: 0; background: none; padding: 8px 0; }
 .collection { padding: 48px 0 80px; border-top: 1px solid #ffffff14; scroll-margin-top: 24px; }
@@ -99,5 +135,5 @@ summary { cursor: pointer; min-height: 44px; padding: 12px 0; }
 .site-footer { border-top: 1px solid #ffffff14; padding: 32px 0; display: flex; align-items: center; justify-content: space-between; gap: 24px; color: #a4a3b8; font-size: 12px; }
 .site-footer .brand { font-size: 20px; color: #e6e6ef; }
 @media (max-width: 900px) { .content-width { width: calc(100% - 64px); } .hero { gap: 32px; } .wallet-stage { padding: 16px 0; } .wallet-art { padding: 16px; } .wallet-art-bottom strong { font-size: 18px; } .artwork-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .site-header { gap: 24px; } .site-header nav { gap: 24px; } }
-@media (max-width: 640px) { .content-width { width: calc(100% - 40px); } .site-header { flex-wrap: wrap; min-height: auto; padding: 24px 0; gap: 16px; } .brand { font-size: 22px; } .brand-mark { font-size: 26px; } .site-header nav { order: 3; width: 100%; margin: 0; justify-content: center; gap: 48px; } .wallet-button { padding: 12px 16px; font-size: 12px; margin-left: auto; } .connected-wallet { padding: 12px; font-size: 12px; } .hero { grid-template-columns: 1fr; padding: 32px 0 48px; gap: 40px; } h1 { font-size: 42px; } .hero-copy > p { font-size: 14px; } .hero-footnote { margin-top: 32px; font-size: 10px; } .wallet-stage { width: 100%; max-width: 360px; margin: auto; padding: 8px 12px; } .wallet-art { padding: 24px; } .wallet-caption { margin-top: 32px; font-size: 9px; } .collection { padding: 32px 0 48px; } h2 { font-size: 24px; } .collection-tabs { margin-top: 24px; } .empty-state { padding: 48px 0 16px; } .empty-state h3 { font-size: 18px; } .empty-state p { font-size: 12px; } .create-panel { padding: 24px; margin-bottom: 32px; } .mint-fields { flex-direction: column; } .message { padding: 16px; flex-wrap: wrap; } .artwork-grid { grid-template-columns: 1fr; } .site-footer { flex-wrap: wrap; gap: 16px; } .site-footer > span:last-child { width: 100%; } }
+@media (max-width: 640px) { .content-width { width: calc(100% - 40px); } .site-header { flex-wrap: wrap; min-height: auto; padding: 24px 0; gap: 16px; } .brand { font-size: 22px; } .brand-logo { height: 26px; } .brand-mark { font-size: 26px; } .site-header nav { order: 3; width: 100%; margin: 0; justify-content: center; gap: 48px; } .wallet-button { padding: 12px 16px; font-size: 12px; margin-left: auto; } .wallet-status { margin-left: auto; } .wallet-balance { padding: 8px 10px; font-size: 11px; } .connected-wallet { padding: 10px 12px; font-size: 12px; } .hero { grid-template-columns: 1fr; padding: 32px 0 48px; gap: 40px; } h1 { font-size: 42px; } .hero-copy > p { font-size: 14px; } .hero-footnote { margin-top: 32px; font-size: 10px; } .wallet-stage { width: 100%; max-width: 360px; margin: auto; padding: 8px 12px; } .wallet-art { padding: 24px; } .wallet-caption { margin-top: 32px; font-size: 9px; } .collection { padding: 32px 0 48px; } h2 { font-size: 24px; } .collection-tabs { margin-top: 24px; } .empty-state { padding: 48px 0 16px; } .empty-state h3 { font-size: 18px; } .empty-state p { font-size: 12px; } .create-panel { padding: 24px; margin-bottom: 32px; } .mint-fields { flex-direction: column; } .message { padding: 16px; flex-wrap: wrap; } .artwork-grid { grid-template-columns: 1fr; } .site-footer { flex-wrap: wrap; gap: 16px; } .site-footer > span:last-child { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; } }

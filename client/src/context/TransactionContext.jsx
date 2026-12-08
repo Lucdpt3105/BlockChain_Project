@@ -39,9 +39,20 @@ export const TransactionsProvider = ({ children }) => {
       setError("");
     } catch (e) { setError(errorMessage(e)); } finally { setIsRefreshing(false); }
   }, []);
+  const ensureAuthorizedAccount = useCallback(async (provider) => {
+    let accounts = await provider.send("eth_accounts", []);
+    if (!accounts?.length) {
+      accounts = await provider.send("eth_requestAccounts", []);
+    }
+    const active = accounts[0]?.toLowerCase() || "";
+    if (!active) throw new Error("Chưa có tài khoản ví được kết nối.");
+    accountRef.current = active;
+    setCurrentAccount(active);
+    return active;
+  }, []);
   const authenticate = useCallback(async () => {
     const provider = getProvider();
-    const address = (await provider.getSigner().getAddress()).toLowerCase();
+    const address = await ensureAuthorizedAccount(provider);
     const network = await provider.getNetwork();
     if (network.chainId !== CHAIN_ID) throw new Error("Hãy chuyển đúng mạng trước khi tiếp tục.");
     if (session.current?.address === address && session.current.expires > Date.now()) return session.current.token;
@@ -53,7 +64,7 @@ export const TransactionsProvider = ({ children }) => {
     if (accountRef.current !== address) throw new Error("Ví đã thay đổi. Hãy thử lại.");
     session.current = { address, token: data.token, expires: Date.now() + 110 * 60000 };
     return data.token;
-  }, [getProvider]);
+  }, [ensureAuthorizedAccount, getProvider]);
   const syncReceipt = useCallback(async (id, txHash, kind, token) => {
     const pending = { id, txHash, kind, address: accountRef.current };
     localStorage.setItem(PENDING_KEY, JSON.stringify(pending));
@@ -80,12 +91,13 @@ export const TransactionsProvider = ({ children }) => {
     if (!pending) { await refreshArtworks(); return; }
     busy.current = true; setIsLoading(true);
     try {
+      await ensureAuthorizedAccount(getProvider());
       if (pending.address !== accountRef.current) throw new Error("Kết nối lại ví đã gửi giao dịch để đồng bộ.");
       const token = await authenticate();
       await syncReceipt(pending.id, pending.txHash, pending.kind, token);
       await refreshArtworks(); setNotice("Đã đồng bộ giao dịch."); setError("");
     } catch (e) { setError(errorMessage(e)); } finally { busy.current = false; setIsLoading(false); }
-  }, [authenticate, refreshArtworks, syncReceipt]);
+  }, [authenticate, ensureAuthorizedAccount, getProvider, refreshArtworks, syncReceipt]);
   const connectWallet = useCallback(async () => {
     try {
       const provider = getProvider();
