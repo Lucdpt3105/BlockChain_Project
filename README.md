@@ -53,6 +53,13 @@ Luồng: ký SIWE → tải ảnh/metadata → mint → xác minh receipt → đ
 
 `client/.env.example` và `backend/.env.example` liệt kê cấu hình triển khai. Bản production cần HTTPS, DB riêng và migration được quản lý, Pinata thật, JWT riêng, contract testnet và `DEPLOYMENT_BLOCK` đúng. Lưu cục bộ không phải IPFS công khai. Đồng bộ đọc bù lịch sử khi tải gallery; phù hợp dữ liệu đồ án, chưa tối ưu cho quy mô lớn hoặc nhiều API replica. Cần xử lý xác nhận nhiều block/reorg trước dùng ngoài testnet.
 
+### Phiên kiểm tra riêng khi cổng mặc định đang được dùng
+
+- Backend: `npm run build` rồi `node scripts/verify-local.cjs` trong `backend` (API 4004).
+- Client: `node verify-local.mjs` trong `client`; mở http://127.0.0.1:3002 (proxy API 4004).
+- Kiểm thử: `node scripts/verify-integration.cjs` trong `backend`. Chỉ dùng tài khoản Hardhat cục bộ, không dùng tiền thật.
+- Nếu khởi động lại Hardhat nhưng giữ PostgreSQL: gallery bỏ qua NFT không còn tồn tại/không khớp URI trên chain mới. Khi mint trùng số token local, bản ghi cũ được giữ lại nhưng gỡ tokenId và chuyển PENDING; lịch sử cũ không bị xóa. Không áp dụng cơ chế này cho testnet công khai.
+
 ## Hướng dẫn cũ (tham khảo)
 
 Các lệnh dưới đây chưa bao gồm triển khai contract và cấu hình tích hợp phía trên.

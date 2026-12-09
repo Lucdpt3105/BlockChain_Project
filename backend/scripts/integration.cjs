@@ -16,7 +16,8 @@ const post = (token, body) => ({method:'POST', headers:{'Content-Type':'applicat
 async function login(signer) {
  const {nonce}=await request('/auth/nonce');
  const address=await signer.getAddress();
- const message=`127.0.0.1:3000 wants you to sign in with your Ethereum account:\n${address}\n\nSign in to ArtMarket.\n\nURI: http://127.0.0.1:3000\nVersion: 1\nChain ID: 31337\nNonce: ${nonce}\nIssued At: ${new Date().toISOString()}`;
+ const origin = new URL(process.env.TEST_CLIENT_URL || 'http://127.0.0.1:3000');
+ const message=`${origin.host} wants you to sign in with your Ethereum account:\n${address}\n\nSign in to ArtMarket.\n\nURI: ${origin.origin}\nVersion: 1\nChain ID: 31337\nNonce: ${nonce}\nIssued At: ${new Date().toISOString()}`;
  const signature=await signer.signMessage(message);
  const result=await request('/auth/verify',post(null,{message,signature}));
  await request('/auth/verify',post(null,{message,signature}),401);

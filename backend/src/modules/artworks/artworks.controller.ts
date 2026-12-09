@@ -146,6 +146,15 @@ export class ArtworksController {
       const tokenId = Number(mint.args.tokenId);
       if (!Number.isSafeInteger(tokenId) || (artwork.tokenId && artwork.tokenId !== tokenId)) throw new Error("Token không khớp.");
       if (await nft.tokenURI(tokenId) !== artwork.metadataIpfsCid) throw new Error("Metadata không khớp.");
+      if (process.env.STORAGE_MODE === "local" && Number(process.env.CHAIN_ID) === 31337) {
+        const previous = await prisma.artwork.findUnique({ where: { tokenId } });
+        if (previous && previous.id !== id) {
+          // A reset local chain can reuse token numbers. Keep the old artwork and
+          // history, but detach its obsolete chain identity only after URI verification.
+          if (previous.metadataIpfsCid === artwork.metadataIpfsCid) throw new Error("Token đã được liên kết với tác phẩm khác.");
+          await prisma.artwork.update({ where: { id: previous.id }, data: { tokenId: null, status: ArtworkStatus.PENDING } });
+        }
+      }
       await prisma.artwork.update({ where: { id }, data: { tokenId, ...(artwork.tokenId ? {} : { status: ArtworkStatus.DRAFT }) } });
       const updated = await reconcileArtwork(id);
       res.json({ success: true, artwork: updated });
@@ -180,8 +189,25 @@ export class ArtworksController {
         if (typeof status !== "string" || !Object.values(ArtworkStatus).includes(status as ArtworkStatus)) { res.status(400).json({ error: "Trạng thái không hợp lệ." }); return; }
         whereClause.status = status as ArtworkStatus;
       }
-      const minted = await prisma.artwork.findMany({ where: { tokenId: { not: null } }, select: { id: true } });
-      for (const item of minted) await reconcileArtwork(item.id);
+      const minted = await prisma.artwork.findMany({ where: { tokenId: { not: null } }, select: { id: true, tokenId: true, metadataIpfsCid: true } });
+      const currentIds: string[] = [];
+      const localChain = process.env.STORAGE_MODE === "local" && Number(process.env.CHAIN_ID) === 31337;
+      const nft = getArtNFTContract();
+      for (const item of minted) {
+        if (localChain) {
+          // Hardhat resets independently of PostgreSQL. Preserve old rows, but do not
+          // display/reconcile a token missing from this chain or reused for another URI.
+          try {
+            if (await nft.tokenURI(item.tokenId) !== item.metadataIpfsCid) continue;
+          } catch (error: any) {
+            if (ethers.isError(error, "CALL_EXCEPTION") && error.data && nft.interface.parseError(error.data)?.name === "ERC721NonexistentToken") continue;
+            throw error;
+          }
+        }
+        await reconcileArtwork(item.id);
+        currentIds.push(item.id);
+      }
+      whereClause.id = { in: currentIds };
       if (artist) {
         whereClause.artist = {
           walletAddress: (artist as string).toLowerCase(),
