@@ -2,131 +2,34 @@ import { Request, Response } from "express";
 import { generateNonce, SiweMessage } from "siwe";
 import jwt from "jsonwebtoken";
 import { prisma } from "../../config/prisma";
+import { jwtSecret } from "../../config/security";
 
-const JWT_SECRET = process.env.JWT_SECRET || "fallback_secret_for_local_dev";
-
-// Lưu trữ nonce tạm thời theo session/memory
-const nonces = new Map<string, { nonce: string; expiresAt: number }>();
-
+const nonces = new Map<string, number>();
 export class AuthController {
-  /**
-   * Tạo nonce ngẫu nhiên chuẩn SIWE để client ký
-   */
-  static getNonce(req: Request, res: Response): void {
+  static getNonce(_req: Request, res: Response): void {
+    for (const [nonce, expires] of nonces) if (expires < Date.now()) nonces.delete(nonce);
+    if (nonces.size >= 10000) { res.status(429).json({ error: "Hãy thử lại sau." }); return; }
     const nonce = generateNonce();
-    const expiresAt = Date.now() + 5 * 60 * 1000; // Hết hạn sau 5 phút
-
-    // Gán theo IP hoặc session ID
-    const clientKey = req.ip || "default_client";
-    nonces.set(clientKey, { nonce, expiresAt });
-
-    res.status(200).json({ nonce });
+    nonces.set(nonce, Date.now() + 300000);
+    res.json({ nonce });
   }
-
-  /**
-   * Xác thực chữ ký ví MetaMask (SIWE) và cấp phát JWT token
-   */
   static async verifySignature(req: Request, res: Response): Promise<void> {
     try {
       const { message, signature } = req.body;
-
-      if (!message || !signature) {
-        res.status(400).json({ error: "Missing message or signature in request body." });
-        return;
-      }
-
-      const siweMessage = new SiweMessage(message);
-      const fields = await siweMessage.verify({ signature });
-
-      const walletAddress = fields.data.address.toLowerCase();
-
-      // Kiểm tra hoặc tạo người dùng trong PostgreSQL
-      let user = await prisma.user.findUnique({
-        where: { walletAddress },
-      });
-
-      if (!user) {
-        user = await prisma.user.create({
-          data: {
-            walletAddress,
-            username: `Artist_${walletAddress.slice(2, 8)}`,
-          },
-        });
-        console.log(`[Auth] New user registered with wallet: ${walletAddress}`);
-      }
-
-      // Tạo JWT token
-      const token = jwt.sign(
-        {
-          userId: user.id,
-          walletAddress: user.walletAddress,
-        },
-        JWT_SECRET,
-        { expiresIn: "7d" }
-      );
-
-      res.status(200).json({
-        success: true,
-        token,
-        user: {
-          id: user.id,
-          walletAddress: user.walletAddress,
-          username: user.username,
-          avatarUrl: user.avatarUrl,
-        },
-      });
-    } catch (error: any) {
-      console.error("[Auth] Signature verification failed:", error);
-      res.status(401).json({
-        error: "Signature verification failed",
-        details: error.message || error,
-      });
-    }
-  }
-
-  /**
-   * Đăng nhập nhanh cho môi trường phát triển cục bộ (Local Dev Demo)
-   */
-  static async devLogin(req: Request, res: Response): Promise<void> {
-    try {
-      const { walletAddress } = req.body;
-      if (!walletAddress) {
-        res.status(400).json({ error: "walletAddress is required" });
-        return;
-      }
-
-      const normalizedAddress = walletAddress.toLowerCase();
-
-      let user = await prisma.user.findUnique({
-        where: { walletAddress: normalizedAddress },
-      });
-
-      if (!user) {
-        user = await prisma.user.create({
-          data: {
-            walletAddress: normalizedAddress,
-            username: `Artist_${normalizedAddress.slice(2, 8)}`,
-          },
-        });
-      }
-
-      const token = jwt.sign(
-        {
-          userId: user.id,
-          walletAddress: user.walletAddress,
-        },
-        JWT_SECRET,
-        { expiresIn: "7d" }
-      );
-
-      res.status(200).json({
-        success: true,
-        token,
-        user,
-      });
-    } catch (error: any) {
-      res.status(500).json({ error: error.message });
-    }
+      if (typeof message !== "string" || typeof signature !== "string") throw new Error("Thiếu chữ ký ví.");
+      const siwe = new SiweMessage(message);
+      const expires = nonces.get(siwe.nonce);
+      // Consume before asynchronous verification: the same challenge cannot race/replay.
+      nonces.delete(siwe.nonce);
+      if (!expires || expires < Date.now()) throw new Error("Phiên ký đã hết hạn. Hãy kết nối lại.");
+      const origin = new URL(process.env.CLIENT_URL || "http://127.0.0.1:3000");
+      if (siwe.uri !== origin.origin || siwe.chainId !== Number(process.env.CHAIN_ID || 31337)) throw new Error("Sai nguồn hoặc mạng ký.");
+      const result = await siwe.verify({ signature, nonce: siwe.nonce, domain: origin.host });
+      if (!result.success) throw new Error("Chữ ký không hợp lệ.");
+      const walletAddress = result.data.address.toLowerCase();
+      const user = await prisma.user.upsert({ where: { walletAddress }, update: {}, create: { walletAddress, username: `Artist_${walletAddress.slice(2, 8)}` } });
+      const token = jwt.sign({ userId: user.id, walletAddress }, jwtSecret, { expiresIn: "2h" });
+      res.json({ success: true, token, user });
+    } catch (error) { res.status(401).json({ error: error instanceof Error ? error.message : "Không xác thực được ví." }); }
   }
 }
-

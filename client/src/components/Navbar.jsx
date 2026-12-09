@@ -1,50 +1,37 @@
 import React from "react";
-import { HiMenuAlt4 } from "react-icons/hi";
-import { AiOutlineClose } from "react-icons/ai";
+import { FiArrowUpRight } from "react-icons/fi";
+import logo from "../assets/logo.png";
+import { shortenAddress } from "../utils/shortenAddress";
 
-import logo from "../../images/logo.png";
-
-const NavBarItem = ({ title, classprops }) => (
-  <li className={`mx-4 cursor-pointer ${classprops}`}>{title}</li>
-);
-
-const Navbar = () => {
-  const [toggleMenu, setToggleMenu] = React.useState(false);
-
-  return (
-    <nav className="w-full flex md:justify-center justify-between items-center p-4">
-      <div className="md:flex-[0.5] flex-initial justify-center items-center">
-        <img src={logo} alt="logo" className="w-32 cursor-pointer" />
-      </div>
-      <ul className="text-white md:flex hidden list-none flex-row justify-between items-center flex-initial">
-        {["Market", "Exchange", "Tutorials", "Wallets"].map((item, index) => (
-          <NavBarItem key={item + index} title={item} />
-        ))}
-        <li className="bg-[#2952e3] py-2 px-7 mx-4 rounded-full cursor-pointer hover:bg-[#2546bd]">
-          Login
-        </li>
-      </ul>
-      <div className="flex relative">
-        {!toggleMenu && (
-          <HiMenuAlt4 fontSize={28} className="text-white md:hidden cursor-pointer" onClick={() => setToggleMenu(true)} />
-        )}
-        {toggleMenu && (
-          <AiOutlineClose fontSize={28} className="text-white md:hidden cursor-pointer" onClick={() => setToggleMenu(false)} />
-        )}
-        {toggleMenu && (
-          <ul
-            className="z-10 fixed -top-0 -right-2 p-3 w-[70vw] h-screen shadow-2xl md:hidden list-none
-            flex flex-col justify-start items-end rounded-md blue-glassmorphism text-white animate-slide-in"
-          >
-            <li className="text-xl w-full my-2"><AiOutlineClose onClick={() => setToggleMenu(false)} /></li>
-            {["Market", "Exchange", "Tutorials", "Wallets"].map(
-              (item, index) => <NavBarItem key={item + index} title={item} classprops="my-2 text-lg" />,
-            )}
-          </ul>
-        )}
-      </div>
+export const Navbar = ({ currentAccount, balance, onConnect, onNavigate }) => (
+  <header className="site-header content-width">
+    <a href="#" className="brand" aria-label="Krypt — Trang chủ">
+      <img src={logo} alt="Krypt" className="brand-logo" />
+    </a>
+    <nav aria-label="Điều hướng chính">
+      <button type="button" onClick={() => onNavigate("market")}>
+        Khám phá
+      </button>
+      <button type="button" onClick={() => onNavigate("mine")}>
+        Của tôi
+      </button>
     </nav>
-  );
-};
-
-export default Navbar;
+    {!currentAccount ? (
+      <button type="button" onClick={onConnect} className="button primary wallet-button">
+        Kết nối ví <FiArrowUpRight />
+      </button>
+    ) : (
+      <div className="wallet-status">
+        {balance && <span className="wallet-balance">{balance} ETH</span>}
+        <button
+          type="button"
+          onClick={onConnect}
+          title="Đổi hoặc kết nối lại ví MetaMask"
+          className="connected-wallet"
+        >
+          {shortenAddress(currentAccount)}
+        </button>
+      </div>
+    )}
+  </header>
+);

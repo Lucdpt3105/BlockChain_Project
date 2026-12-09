@@ -1,6 +1,8 @@
-export { default as Loader } from "./Loader";
-export { default as Navbar } from "./Navbar";
-export { default as Welcome } from "./Welcome";
-export { default as Footer } from "./Footer";
-export { default as Services } from "./Services";
-export { default as Transactions } from "./Transactions";
+export { Navbar } from "./Navbar";
+export { Hero } from "./Hero";
+export { FeedbackBanner } from "./FeedbackBanner";
+export { CreateArtworkPanel } from "./CreateArtworkPanel";
+export { ArtworkCard } from "./ArtworkCard";
+export { CollectionSection } from "./CollectionSection";
+export { Footer } from "./Footer";
+export { AssistantChat } from "./AssistantChat";

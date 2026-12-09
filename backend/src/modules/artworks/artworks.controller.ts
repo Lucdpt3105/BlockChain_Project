@@ -4,6 +4,10 @@ import { processArtworkImage } from "../../common/utils/imageProcessor";
 import { uploadFileToIPFS, uploadJSONToIPFS } from "../../config/pinata";
 import { prisma } from "../../config/prisma";
 import { ArtworkStatus } from "@prisma/client";
+import { ethers } from "ethers";
+import fs from "fs";
+import { getArtNFTContract, getArtMarketplaceContract } from "../../config/blockchain";
+import { verifiedReceipt, parsedEvents, reconcileArtwork } from "./chainSync";
 
 export class ArtworksController {
   /**
@@ -36,8 +40,8 @@ export class ArtworksController {
         return;
       }
 
-      const numericPrice = parseFloat(price);
-      if (isNaN(numericPrice) || numericPrice <= 0) {
+      const numericPrice = String(price);
+      if (typeof title !== "string" || title.trim().length > 120 || !title.trim() || !/^\d{1,18}(\.\d{1,18})?$/.test(numericPrice) || ethers.parseEther(numericPrice) <= 0n) {
         res.status(400).json({ error: "Giá bán phải là số dương lớn hơn 0 ETH." });
         return;
       }
@@ -60,7 +64,7 @@ export class ArtworksController {
       const metadata = {
         name: title,
         description: description || "",
-        image: `ipfs://${originalIpfsCid}`,
+        image: originalIpfsCid,
         external_url: processed.thumbnailUrl,
         attributes: [
           {
@@ -80,7 +84,7 @@ export class ArtworksController {
 
       // 4. Tải metadata JSON lên IPFS
       const metadataIpfsCid = await uploadJSONToIPFS(metadata, title);
-      const metadataUri = `ipfs://${metadataIpfsCid}`;
+      const metadataUri = metadataIpfsCid;
 
       // 5. Lưu bản ghi vào PostgreSQL
       const artwork = await prisma.artwork.create({
@@ -117,8 +121,9 @@ export class ArtworksController {
       console.error("[Upload] Error in uploadAndPrepareMint:", error);
       res.status(500).json({
         error: "Lỗi trong quá trình xử lý ảnh hoặc tải lên IPFS.",
-        details: error.message || error,
       });
+    } finally {
+      if (req.file) fs.promises.unlink(req.file.path).catch(() => undefined);
     }
   }
 
@@ -131,29 +136,36 @@ export class ArtworksController {
   ): Promise<void> {
     try {
       const { id } = req.params;
-      const { tokenId, txHash } = req.body;
-
-      if (!tokenId) {
-        res.status(400).json({ error: "tokenId is required." });
-        return;
-      }
-
-      const updated = await prisma.artwork.update({
-        where: { id },
-        data: {
-          tokenId: parseInt(tokenId, 10),
-          status: ArtworkStatus.LISTED,
-        },
-      });
-
-      res.status(200).json({
-        success: true,
-        message: "Cập nhật thông tin NFT on-chain thành công!",
-        artwork: updated,
-      });
+      const artwork = await prisma.artwork.findUnique({ where: { id } });
+      if (!artwork || artwork.artistId !== req.user?.userId) { res.status(403).json({ error: "Không có quyền xác nhận tác phẩm." }); return; }
+      const nft = getArtNFTContract();
+      const receipt = await verifiedReceipt(req.body.txHash, String(nft.target));
+      if (receipt.from.toLowerCase() !== req.user.walletAddress) throw new Error("Giao dịch không thuộc ví đang đăng nhập.");
+      const mint = parsedEvents(receipt, nft).find(event => event.name === "ArtworkMinted" && event.args.artist.toLowerCase() === req.user!.walletAddress && event.args.tokenURI === artwork.metadataIpfsCid);
+      if (!mint) throw new Error("Không tìm thấy sự kiện mint khớp tác phẩm.");
+      const tokenId = Number(mint.args.tokenId);
+      if (!Number.isSafeInteger(tokenId) || (artwork.tokenId && artwork.tokenId !== tokenId)) throw new Error("Token không khớp.");
+      if (await nft.tokenURI(tokenId) !== artwork.metadataIpfsCid) throw new Error("Metadata không khớp.");
+      await prisma.artwork.update({ where: { id }, data: { tokenId, ...(artwork.tokenId ? {} : { status: ArtworkStatus.DRAFT }) } });
+      const updated = await reconcileArtwork(id);
+      res.json({ success: true, artwork: updated });
     } catch (error: any) {
-      res.status(500).json({ error: error.message });
+      res.status(400).json({ error: error.message });
     }
+  }
+
+  static async syncTransaction(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const artwork = await prisma.artwork.findUnique({ where: { id: req.params.id } });
+      if (!artwork?.tokenId) throw new Error("Tác phẩm chưa được mint.");
+      const market = getArtMarketplaceContract();
+      const nft = getArtNFTContract();
+      const receipt = await verifiedReceipt(req.body.txHash, String(market.target));
+      if (receipt.from.toLowerCase() !== req.user?.walletAddress) throw new Error("Giao dịch không thuộc ví đang đăng nhập.");
+      const match = parsedEvents(receipt, market).some(event => ["ItemListed", "ItemSold", "ItemCanceled", "ListingPriceUpdated"].includes(event.name) && event.args.nftAddress.toLowerCase() === String(nft.target).toLowerCase() && Number(event.args.tokenId) === artwork.tokenId);
+      if (!match) throw new Error("Giao dịch không khớp tác phẩm.");
+      res.json({ success: true, artwork: await reconcileArtwork(artwork.id) });
+    } catch (error: any) { res.status(400).json({ error: error.message }); }
   }
 
   /**
@@ -163,10 +175,13 @@ export class ArtworksController {
     try {
       const { status, artist } = req.query;
 
-      const whereClause: any = {};
+      const whereClause: any = { tokenId: { not: null } };
       if (status) {
+        if (typeof status !== "string" || !Object.values(ArtworkStatus).includes(status as ArtworkStatus)) { res.status(400).json({ error: "Trạng thái không hợp lệ." }); return; }
         whereClause.status = status as ArtworkStatus;
       }
+      const minted = await prisma.artwork.findMany({ where: { tokenId: { not: null } }, select: { id: true } });
+      for (const item of minted) await reconcileArtwork(item.id);
       if (artist) {
         whereClause.artist = {
           walletAddress: (artist as string).toLowerCase(),

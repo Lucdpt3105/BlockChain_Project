@@ -1,164 +1,163 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ethers } from "ethers";
-
-import { contractABI, contractAddress } from "../utils/constants";
+import artNft from "../contracts/ArtNFT.json";
+import marketplace from "../contracts/ArtMarketplace.json";
+import { api } from "../utils/api";
 
 export const TransactionContext = React.createContext();
-
-const { ethereum } = window;
-
-const createEthereumContract = () => {
-  const provider = new ethers.providers.Web3Provider(ethereum);
-  const signer = provider.getSigner();
-  const transactionsContract = new ethers.Contract(contractAddress, contractABI, signer);
-
-  return transactionsContract;
-};
+const CHAIN_ID = artNft.chainId;
+const messageFor = (address, nonce) => `${window.location.host} wants you to sign in with your Ethereum account:\n${ethers.utils.getAddress(address)}\n\nSign in to ArtMarket.\n\nURI: ${window.location.origin}\nVersion: 1\nChain ID: ${CHAIN_ID}\nNonce: ${nonce}\nIssued At: ${new Date().toISOString()}`;
+const errorMessage = e => e?.code === 4001 || e?.code === "ACTION_REJECTED" ? "Bạn đã từ chối yêu cầu trong ví." : e?.reason || e?.data?.message || e?.message || "Không thể hoàn tất. Hãy thử lại.";
+const PENDING_KEY = "artmarket.pendingSync";
 
 export const TransactionsProvider = ({ children }) => {
-  const [formData, setformData] = useState({ addressTo: "", amount: "", keyword: "", message: "" });
   const [currentAccount, setCurrentAccount] = useState("");
+  const [chainId, setChainId] = useState(null);
+  const [artworks, setArtworks] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [transactionCount, setTransactionCount] = useState(localStorage.getItem("transactionCount"));
-  const [transactions, setTransactions] = useState([]);
-
-  const handleChange = (e, name) => {
-    setformData((prevState) => ({ ...prevState, [name]: e.target.value }));
-  };
-
-  const getAllTransactions = async () => {
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const session = useRef(null);
+  const busy = useRef(false);
+  const accountRef = useRef("");
+  const isCorrectNetwork = chainId === CHAIN_ID;
+  const contractsReady = ethers.utils.isAddress(artNft.address) && ethers.utils.isAddress(marketplace.address);
+  const getProvider = useCallback(() => {
+    if (!window.ethereum) throw new Error("Hãy cài MetaMask để kết nối ví.");
+    return new ethers.providers.Web3Provider(window.ethereum, "any");
+  }, []);
+  const getContracts = useCallback(() => {
+    const signer = getProvider().getSigner();
+    return { nft: new ethers.Contract(artNft.address, artNft.abi, signer), market: new ethers.Contract(marketplace.address, marketplace.abi, signer) };
+  }, [getProvider]);
+  const refreshArtworks = useCallback(async () => {
+    setIsRefreshing(true);
     try {
-      if (ethereum) {
-        const transactionsContract = createEthereumContract();
-
-        const availableTransactions = await transactionsContract.getAllTransactions();
-
-        const structuredTransactions = availableTransactions.map((transaction) => ({
-          addressTo: transaction.receiver,
-          addressFrom: transaction.sender,
-          timestamp: new Date(transaction.timestamp.toNumber() * 1000).toLocaleString(),
-          message: transaction.message,
-          keyword: transaction.keyword,
-          amount: parseInt(transaction.amount._hex) / (10 ** 18)
-        }));
-
-        console.log(structuredTransactions);
-
-        setTransactions(structuredTransactions);
-      } else {
-        console.log("Ethereum is not present");
-      }
-    } catch (error) {
-      console.log(error);
+      const data = await api("/artworks");
+      setArtworks(data.artworks.map(item => ({ ...item, owner: item.owner.walletAddress, seller: item.owner.walletAddress, active: item.status === "LISTED", metadataUri: item.metadataIpfsCid })));
+      setError("");
+    } catch (e) { setError(errorMessage(e)); } finally { setIsRefreshing(false); }
+  }, []);
+  const ensureAuthorizedAccount = useCallback(async (provider) => {
+    let accounts = await provider.send("eth_accounts", []);
+    if (!accounts?.length) {
+      accounts = await provider.send("eth_requestAccounts", []);
     }
-  };
-
-  const checkIfWalletIsConnect = async () => {
+    const active = accounts[0]?.toLowerCase() || "";
+    if (!active) throw new Error("Chưa có tài khoản ví được kết nối.");
+    accountRef.current = active;
+    setCurrentAccount(active);
+    return active;
+  }, []);
+  const authenticate = useCallback(async () => {
+    const provider = getProvider();
+    const address = await ensureAuthorizedAccount(provider);
+    const network = await provider.getNetwork();
+    if (network.chainId !== CHAIN_ID) throw new Error("Hãy chuyển đúng mạng trước khi tiếp tục.");
+    if (session.current?.address === address && session.current.expires > Date.now()) return session.current.token;
+    const { nonce } = await api("/auth/nonce");
+    const message = messageFor(address, nonce);
+    setNotice("Ký thông điệp để đăng nhập · Không mất phí.");
+    const signature = await provider.getSigner().signMessage(message);
+    const data = await api("/auth/verify", { method: "POST", body: { message, signature } });
+    if (accountRef.current !== address) throw new Error("Ví đã thay đổi. Hãy thử lại.");
+    session.current = { address, token: data.token, expires: Date.now() + 110 * 60000 };
+    return data.token;
+  }, [ensureAuthorizedAccount, getProvider]);
+  const syncReceipt = useCallback(async (id, txHash, kind, token) => {
+    const pending = { id, txHash, kind, address: accountRef.current };
+    localStorage.setItem(PENDING_KEY, JSON.stringify(pending));
     try {
-      if (!ethereum) return alert("Please install MetaMask.");
-
-      const accounts = await ethereum.request({ method: "eth_accounts" });
-
-      if (accounts.length) {
-        setCurrentAccount(accounts[0]);
-
-        getAllTransactions();
-      } else {
-        console.log("No accounts found");
-      }
-    } catch (error) {
-      console.log(error);
-    }
-  };
-
-  const checkIfTransactionsExists = async () => {
+      await api(`/artworks/${id}/${kind}`, { method: "POST", token, body: { txHash } });
+      localStorage.removeItem(PENDING_KEY);
+    } catch (e) { throw new Error(`Giao dịch đã được xác nhận nhưng chưa đồng bộ. Bấm “Đồng bộ lại”, không gửi giao dịch lần nữa. ${errorMessage(e)}`); }
+  }, []);
+  const run = useCallback(async operation => {
+    if (busy.current) return false;
+    busy.current = true; setIsLoading(true); setError("");
     try {
-      if (ethereum) {
-        const transactionsContract = createEthereumContract();
-        const currentTransactionCount = await transactionsContract.getTransactionCount();
-
-        window.localStorage.setItem("transactionCount", currentTransactionCount);
-      }
-    } catch (error) {
-      console.log(error);
-
-      throw new Error("No ethereum object");
-    }
-  };
-
-  const connectWallet = async () => {
+      if (localStorage.getItem(PENDING_KEY)) throw new Error("Còn giao dịch chờ đồng bộ. Bấm “Đồng bộ lại” trước khi tiếp tục.");
+      const token = await authenticate();
+      await operation(token);
+      await refreshArtworks();
+      setNotice("Đã hoàn tất và đồng bộ.");
+      return true;
+    } catch (e) { setError(errorMessage(e)); return false; } finally { busy.current = false; setIsLoading(false); }
+  }, [authenticate, refreshArtworks]);
+  const retrySync = useCallback(async () => {
+    if (busy.current) return;
+    const pending = JSON.parse(localStorage.getItem(PENDING_KEY) || "null");
+    if (!pending) { await refreshArtworks(); return; }
+    busy.current = true; setIsLoading(true);
     try {
-      if (!ethereum) return alert("Please install MetaMask.");
-
-      const accounts = await ethereum.request({ method: "eth_requestAccounts", });
-
-      setCurrentAccount(accounts[0]);
-      window.location.reload();
-    } catch (error) {
-      console.log(error);
-
-      throw new Error("No ethereum object");
-    }
-  };
-
-  const sendTransaction = async () => {
+      await ensureAuthorizedAccount(getProvider());
+      if (pending.address !== accountRef.current) throw new Error("Kết nối lại ví đã gửi giao dịch để đồng bộ.");
+      const token = await authenticate();
+      await syncReceipt(pending.id, pending.txHash, pending.kind, token);
+      await refreshArtworks(); setNotice("Đã đồng bộ giao dịch."); setError("");
+    } catch (e) { setError(errorMessage(e)); } finally { busy.current = false; setIsLoading(false); }
+  }, [authenticate, ensureAuthorizedAccount, getProvider, refreshArtworks, syncReceipt]);
+  const connectWallet = useCallback(async () => {
     try {
-      if (ethereum) {
-        const { addressTo, amount, keyword, message } = formData;
-        const transactionsContract = createEthereumContract();
-        const parsedAmount = ethers.utils.parseEther(amount);
-
-        await ethereum.request({
-          method: "eth_sendTransaction",
-          params: [{
-            from: currentAccount,
-            to: addressTo,
-            gas: "0x5208",
-            value: parsedAmount._hex,
-          }],
-        });
-
-        const transactionHash = await transactionsContract.addToBlockchain(addressTo, parsedAmount, message, keyword);
-
-        setIsLoading(true);
-        console.log(`Loading - ${transactionHash.hash}`);
-        await transactionHash.wait();
-        console.log(`Success - ${transactionHash.hash}`);
-        setIsLoading(false);
-
-        const transactionsCount = await transactionsContract.getTransactionCount();
-
-        setTransactionCount(transactionsCount.toNumber());
-        window.location.reload();
-      } else {
-        console.log("No ethereum object");
-      }
-    } catch (error) {
-      console.log(error);
-
-      throw new Error("No ethereum object");
+      const provider = getProvider();
+      const accounts = await provider.send("eth_requestAccounts", []);
+      accountRef.current = accounts[0]?.toLowerCase() || "";
+      setCurrentAccount(accountRef.current);
+      setChainId((await provider.getNetwork()).chainId);
+      if ((await provider.getNetwork()).chainId === CHAIN_ID) { await authenticate(); setNotice("Đã đăng nhập ví."); }
+    } catch (e) { setError(errorMessage(e)); }
+  }, [authenticate, getProvider]);
+  const switchToLocalNetwork = useCallback(async () => {
+    try {
+      await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: ethers.utils.hexValue(CHAIN_ID) }] });
+    } catch (e) {
+      if (e.code === 4902 && CHAIN_ID === 31337) {
+        try { await window.ethereum.request({ method: "wallet_addEthereumChain", params: [{ chainId: "0x7a69", chainName: "Hardhat Local", rpcUrls: ["http://127.0.0.1:8545"], nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 } }] }); }
+        catch (addError) { setError(errorMessage(addError)); }
+      } else setError(errorMessage(e));
     }
-  };
-
+  }, []);
+  const mintArtwork = useCallback(form => run(async token => {
+    const { nft } = getContracts();
+    setNotice("Đang tải ảnh và chuẩn bị metadata…");
+    const prepared = await api("/artworks/upload", { method: "POST", token, body: form });
+    setNotice("Xác nhận tạo NFT trong ví…");
+    const transaction = await nft.mintArtwork(accountRef.current, prepared.metadataUri);
+    // Save immediately after submission so reload/temporary API failures can recover.
+    localStorage.setItem(PENDING_KEY, JSON.stringify({ id: prepared.artwork.id, txHash: transaction.hash, kind: "confirm-mint", address: accountRef.current }));
+    setNotice("Đang chờ blockchain xác nhận…");
+    const receipt = await transaction.wait();
+    await syncReceipt(prepared.artwork.id, receipt.transactionHash, "confirm-mint", token);
+  }), [getContracts, run, syncReceipt]);
+  const marketTransaction = useCallback((tokenId, action, price) => run(async token => {
+    const item = artworks.find(a => a.tokenId === tokenId);
+    if (!item) throw new Error("Không tìm thấy tác phẩm. Hãy làm mới.");
+    const { nft, market } = getContracts();
+    if (action === "list") {
+      if (!price || ethers.utils.parseEther(price).lte(0)) throw new Error("Giá bán phải lớn hơn 0 ETH.");
+      setNotice("Xác nhận cấp quyền NFT trong ví…");
+      await (await nft.approve(marketplace.address, tokenId)).wait();
+    }
+    setNotice("Xác nhận giao dịch trong ví…");
+    const transaction = action === "list" ? await market.listItem(artNft.address, tokenId, ethers.utils.parseEther(price)) : action === "buy" ? await market.buyItem(artNft.address, tokenId, { value: ethers.utils.parseEther(price) }) : await market.cancelListing(artNft.address, tokenId);
+    localStorage.setItem(PENDING_KEY, JSON.stringify({ id: item.id, txHash: transaction.hash, kind: "sync", address: accountRef.current }));
+    const receipt = await transaction.wait();
+    await syncReceipt(item.id, receipt.transactionHash, "sync", token);
+  }), [artworks, getContracts, run, syncReceipt]);
   useEffect(() => {
-    checkIfWalletIsConnect();
-    checkIfTransactionsExists();
-  }, [transactionCount]);
-
-  return (
-    <TransactionContext.Provider
-      value={{
-        transactionCount,
-        connectWallet,
-        transactions,
-        currentAccount,
-        isLoading,
-        sendTransaction,
-        handleChange,
-        formData,
-      }}
-    >
-      {children}
-    </TransactionContext.Provider>
-  );
+    refreshArtworks();
+    if (!window.ethereum) return undefined;
+    const accountsChanged = accounts => { accountRef.current = accounts[0]?.toLowerCase() || ""; setCurrentAccount(accountRef.current); session.current = null; setNotice(""); };
+    const chainChanged = value => { setChainId(Number(value)); session.current = null; };
+    getProvider().send("eth_accounts", []).then(accountsChanged).catch(e => setError(errorMessage(e)));
+    getProvider().getNetwork().then(network => setChainId(network.chainId)).catch(e => setError(errorMessage(e)));
+    window.ethereum.on("accountsChanged", accountsChanged);
+    window.ethereum.on("chainChanged", chainChanged);
+    return () => { window.ethereum.removeListener("accountsChanged", accountsChanged); window.ethereum.removeListener("chainChanged", chainChanged); };
+  }, [getProvider, refreshArtworks]);
+  const value = useMemo(() => ({ artworks, currentAccount, chainId, contractsReady, isCorrectNetwork, isLoading, isRefreshing, notice, error, connectWallet, switchToLocalNetwork, refreshArtworks, mintArtwork, retrySync,
+    listArtwork: (id, price) => marketTransaction(id, "list", price), buyArtwork: (id, price) => marketTransaction(id, "buy", price), cancelListing: id => marketTransaction(id, "cancel"),
+  }), [artworks, currentAccount, chainId, contractsReady, isCorrectNetwork, isLoading, isRefreshing, notice, error, connectWallet, switchToLocalNetwork, refreshArtworks, mintArtwork, retrySync, marketTransaction]);
+  return <TransactionContext.Provider value={value}>{children}</TransactionContext.Provider>;
 };

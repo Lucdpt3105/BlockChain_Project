@@ -37,7 +37,25 @@ BlockChain_Project/
 
 ---
 
-## 🚀 Hướng Dẫn Chạy Môi Trường Cục Bộ (Local)
+## Luồng tích hợp hiện tại
+
+Giao diện chính ở `client/src`; thư mục tham chiếu `client/pref` đã được xóa sau khi áp dụng phong cách.
+
+Luồng: ký SIWE → tải ảnh/metadata → mint → xác minh receipt → đăng bán → mua bằng ví thứ hai → đồng bộ quyền sở hữu và lịch sử trong PostgreSQL. Bộ sưu tập đọc API không cần cài ví. Khi API tạm lỗi sau giao dịch, dùng **Đồng bộ lại**, không gửi lại giao dịch.
+
+### Chạy bản tích hợp cục bộ
+
+1. PostgreSQL: `docker compose up -d postgres_db` tại gốc. Không xóa volume.
+2. Trong `smart_contract`: `npm run node -- --hostname 127.0.0.1`; cửa sổ khác chạy `npm run deploy:local` rồi `npm run export:frontend`.
+3. Trong `backend`: `node scripts/local-prisma.cjs db push` (chỉ DB Docker của dự án; không thêm cờ xóa dữ liệu), `npm run build`, rồi `npm run dev:local`. Runner local lấy cấu hình DB từ container trong bộ nhớ, dùng lưu ảnh HTTP cục bộ và API cổng **4002**. Không dùng runner này khi triển khai công khai.
+4. Trong `client`: `npm run dev -- --host 127.0.0.1 --port 3000 --strictPort`. Mở http://127.0.0.1:3000, MetaMask dùng mạng 31337.
+5. Kiểm thử xuyên suốt: trong `backend`, `npm run test:integration`. Dùng tài khoản RPC cục bộ số 1/2, tạo dữ liệu kiểm thử được ghi rõ trong tên. Không dùng trên mạng công khai. `smart_contract/npm test` chạy kiểm thử contract.
+
+`client/.env.example` và `backend/.env.example` liệt kê cấu hình triển khai. Bản production cần HTTPS, DB riêng và migration được quản lý, Pinata thật, JWT riêng, contract testnet và `DEPLOYMENT_BLOCK` đúng. Lưu cục bộ không phải IPFS công khai. Đồng bộ đọc bù lịch sử khi tải gallery; phù hợp dữ liệu đồ án, chưa tối ưu cho quy mô lớn hoặc nhiều API replica. Cần xử lý xác nhận nhiều block/reorg trước dùng ngoài testnet.
+
+## Hướng dẫn cũ (tham khảo)
+
+Các lệnh dưới đây chưa bao gồm triển khai contract và cấu hình tích hợp phía trên.
 
 ### 1. Khởi động Database (PostgreSQL)
 ```powershell

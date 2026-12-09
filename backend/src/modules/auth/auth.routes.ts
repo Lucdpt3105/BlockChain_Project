@@ -5,7 +5,7 @@ const router = Router();
 
 router.get("/nonce", AuthController.getNonce);
 router.post("/verify", AuthController.verifySignature);
-router.post("/dev-login", AuthController.devLogin);
+// No unsigned wallet login, including development.
 
 export default router;
 
