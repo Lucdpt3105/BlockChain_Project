@@ -1,13 +1,14 @@
 import React from "react";
+import Link from "next/link";
 import { FiArrowUpRight } from "react-icons/fi";
 import logo from "../assets/logo.png";
 import { shortenAddress } from "../utils/shortenAddress";
 
 export const Navbar = ({ currentAccount, balance, onConnect, onNavigate }) => (
   <header className="site-header content-width">
-    <a href="#" className="brand" aria-label="Krypt — Trang chủ">
+    <Link href="/" className="brand" aria-label="ArtMarket — Trang chủ">
       <img src={logo} alt="Krypt" className="brand-logo" />
-    </a>
+    </Link>
     <nav aria-label="Điều hướng chính">
       <button type="button" onClick={() => onNavigate("market")}>
         Khám phá
@@ -15,6 +16,8 @@ export const Navbar = ({ currentAccount, balance, onConnect, onNavigate }) => (
       <button type="button" onClick={() => onNavigate("mine")}>
         Của tôi
       </button>
+      <Link href="/gallery">Bộ sưu tập</Link>
+      <Link href="/how-it-works">Hướng dẫn</Link>
     </nav>
     {!currentAccount ? (
       <button type="button" onClick={onConnect} className="button primary wallet-button">
