@@ -3,6 +3,18 @@ import { AuthenticatedRequest } from "../../common/middlewares/auth.middleware";
 import { prisma } from "../../config/prisma";
 
 export class UsersController {
+  static async listUsers(_req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const users = await prisma.user.findMany({
+        select: { id: true, walletAddress: true, username: true, role: true, createdAt: true },
+        orderBy: { createdAt: "desc" },
+      });
+      res.json({ success: true, count: users.length, users });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  }
+
   /**
    * Lấy thông tin hồ sơ nghệ sĩ / người dùng theo địa chỉ ví
    */

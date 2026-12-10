@@ -1,11 +1,23 @@
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
+import { UserRole } from "@prisma/client";
 
 import { jwtSecret as JWT_SECRET } from "../../config/security";
 
 export interface AuthenticatedUser {
   userId: string;
   walletAddress: string;
+  role: UserRole;
+}
+
+export function requireRoles(...allowedRoles: UserRole[]) {
+  return (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
+    if (!req.user || !allowedRoles.includes(req.user.role)) {
+      res.status(403).json({ error: "Bạn không có quyền thực hiện thao tác này." });
+      return;
+    }
+    next();
+  };
 }
 
 export interface AuthenticatedRequest extends Request {

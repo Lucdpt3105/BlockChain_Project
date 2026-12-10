@@ -3,7 +3,7 @@ import { ethers } from "ethers";
 import artNft from "../contracts/ArtNFT.json";
 import marketplace from "../contracts/ArtMarketplace.json";
 import { api } from "../utils/api";
-import { verifyWalletSignature } from "../../app/actions/auth";
+import { refreshWalletSession, verifyWalletSignature } from "../../app/actions/auth";
 
 export const TransactionContext = React.createContext();
 const CHAIN_ID = artNft.chainId;
@@ -57,6 +57,11 @@ export const TransactionsProvider = ({ children }) => {
     const network = await provider.getNetwork();
     if (network.chainId !== CHAIN_ID) throw new Error("Hãy chuyển đúng mạng trước khi tiếp tục.");
     if (session.current?.address === address && session.current.expires > Date.now()) return session.current.token;
+    const refreshed = await refreshWalletSession();
+    if (refreshed.success && refreshed.user?.walletAddress?.toLowerCase() === address) {
+      session.current = { address, token: refreshed.token, expires: Date.now() + 14 * 60 * 1000 };
+      return refreshed.token;
+    }
     const { nonce } = await api("/auth/nonce");
     const message = messageFor(address, nonce);
     setNotice("Ký thông điệp để đăng nhập · Không mất phí.");
@@ -64,7 +69,7 @@ export const TransactionsProvider = ({ children }) => {
     const data = await verifyWalletSignature({ message, signature });
     if (!data.success) throw new Error(data.error || "Không thể xác thực chữ ký ví.");
     if (accountRef.current !== address) throw new Error("Ví đã thay đổi. Hãy thử lại.");
-    session.current = { address, token: data.token, expires: Date.now() + 110 * 60000 };
+    session.current = { address, token: data.token, expires: Date.now() + 14 * 60 * 1000 };
     return data.token;
   }, [ensureAuthorizedAccount, getProvider]);
   const syncReceipt = useCallback(async (id, txHash, kind, token) => {
