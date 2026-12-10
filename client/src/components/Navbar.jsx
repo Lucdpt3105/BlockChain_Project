@@ -22,9 +22,10 @@ export const Navbar = ({ currentAccount, balance, onConnect, onNavigate }) => (
       <Link href="/how-it-works">Hướng dẫn</Link>
     </nav>
     {!currentAccount ? (
-      <button type="button" onClick={onConnect} className="button primary wallet-button">
-        Kết nối ví <FiArrowUpRight />
-      </button>
+      <div className="wallet-status">
+        <Link href="/login" className="button secondary">Đăng nhập</Link>
+        <Link href="/register" className="button primary wallet-button">Đăng ký <FiArrowUpRight /></Link>
+      </div>
     ) : (
       <div className="wallet-status">
         {balance && <span className="wallet-balance">{balance} ETH</span>}

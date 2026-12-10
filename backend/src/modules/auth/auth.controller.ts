@@ -45,8 +45,13 @@ export class AuthController {
 
   static async verifySignature(req: Request, res: Response): Promise<void> {
     try {
-      const { message, signature } = req.body;
+      const { message, signature, intent, username } = req.body;
       if (typeof message !== "string" || typeof signature !== "string") throw new Error("Thiếu chữ ký ví.");
+      if (intent !== undefined && intent !== "login" && intent !== "register") throw new Error("Thao tác không hợp lệ.");
+      if (intent === "register" && (typeof username !== "string" || !/^[\p{L}\p{N}_ .-]{3,40}$/u.test(username.trim()))) {
+        res.status(400).json({ error: "Tên hiển thị phải có 3–40 ký tự hợp lệ." });
+        return;
+      }
 
       const siwe = new SiweMessage(message);
       const expires = nonces.get(siwe.nonce);
@@ -62,11 +67,16 @@ export class AuthController {
       if (!result.success) throw new Error("Chữ ký không hợp lệ.");
 
       const walletAddress = result.data.address.toLowerCase();
-      const user = await prisma.user.upsert({
-        where: { walletAddress },
-        update: {},
-        create: { walletAddress, username: `Artist_${walletAddress.slice(2, 8)}` },
-      });
+      let user = await prisma.user.findUnique({ where: { walletAddress } });
+      if (intent === "register" && user) {
+        res.status(409).json({ error: "Ví này đã được đăng ký. Hãy đăng nhập." });
+        return;
+      }
+      if (intent !== "register" && !user) {
+        res.status(404).json({ error: "Ví này chưa được đăng ký. Hãy tạo tài khoản." });
+        return;
+      }
+      if (!user) user = await prisma.user.create({ data: { walletAddress, username: username.trim() } });
       const token = accessTokenFor(user);
       const refreshToken = await issueRefreshToken(user.id);
       res.json({ success: true, token, refreshToken, user });

@@ -6,6 +6,8 @@ import { cookies } from "next/headers";
 const WalletSignatureSchema = z.object({
   message: z.string().min(1).max(4_000),
   signature: z.string().regex(/^0x[0-9a-fA-F]{130}$/),
+  intent: z.enum(["login", "register"]).optional(),
+  username: z.string().trim().min(3).max(40).optional(),
 });
 
 const backendOrigin = (process.env.BACKEND_API_URL || "http://127.0.0.1:4002").replace(/\/$/, "");
