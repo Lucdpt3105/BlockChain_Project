@@ -3,6 +3,7 @@ import { ethers } from "ethers";
 import artNft from "../contracts/ArtNFT.json";
 import marketplace from "../contracts/ArtMarketplace.json";
 import { api } from "../utils/api";
+import { verifyWalletSignature } from "../../app/actions/auth";
 
 export const TransactionContext = React.createContext();
 const CHAIN_ID = artNft.chainId;
@@ -60,7 +61,8 @@ export const TransactionsProvider = ({ children }) => {
     const message = messageFor(address, nonce);
     setNotice("Ký thông điệp để đăng nhập · Không mất phí.");
     const signature = await provider.getSigner().signMessage(message);
-    const data = await api("/auth/verify", { method: "POST", body: { message, signature } });
+    const data = await verifyWalletSignature({ message, signature });
+    if (!data.success) throw new Error(data.error || "Không thể xác thực chữ ký ví.");
     if (accountRef.current !== address) throw new Error("Ví đã thay đổi. Hãy thử lại.");
     session.current = { address, token: data.token, expires: Date.now() + 110 * 60000 };
     return data.token;
@@ -145,6 +147,10 @@ export const TransactionsProvider = ({ children }) => {
     const receipt = await transaction.wait();
     await syncReceipt(item.id, receipt.transactionHash, "sync", token);
   }), [artworks, getContracts, run, syncReceipt]);
+  const updateProfile = useCallback(async profile => {
+    const token = await authenticate();
+    return api("/users/profile", { method: "PUT", token, body: profile });
+  }, [authenticate]);
   useEffect(() => {
     refreshArtworks();
     if (!window.ethereum) return undefined;
@@ -156,8 +162,8 @@ export const TransactionsProvider = ({ children }) => {
     window.ethereum.on("chainChanged", chainChanged);
     return () => { window.ethereum.removeListener("accountsChanged", accountsChanged); window.ethereum.removeListener("chainChanged", chainChanged); };
   }, [getProvider, refreshArtworks]);
-  const value = useMemo(() => ({ artworks, currentAccount, chainId, contractsReady, isCorrectNetwork, isLoading, isRefreshing, notice, error, connectWallet, switchToLocalNetwork, refreshArtworks, mintArtwork, retrySync,
+  const value = useMemo(() => ({ artworks, currentAccount, chainId, contractsReady, isCorrectNetwork, isLoading, isRefreshing, notice, error, connectWallet, switchToLocalNetwork, refreshArtworks, mintArtwork, retrySync, updateProfile,
     listArtwork: (id, price) => marketTransaction(id, "list", price), buyArtwork: (id, price) => marketTransaction(id, "buy", price), cancelListing: id => marketTransaction(id, "cancel"),
-  }), [artworks, currentAccount, chainId, contractsReady, isCorrectNetwork, isLoading, isRefreshing, notice, error, connectWallet, switchToLocalNetwork, refreshArtworks, mintArtwork, retrySync, marketTransaction]);
+  }), [artworks, currentAccount, chainId, contractsReady, isCorrectNetwork, isLoading, isRefreshing, notice, error, connectWallet, switchToLocalNetwork, refreshArtworks, mintArtwork, retrySync, updateProfile, marketTransaction]);
   return <TransactionContext.Provider value={value}>{children}</TransactionContext.Provider>;
 };

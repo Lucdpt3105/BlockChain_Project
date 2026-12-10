@@ -25,7 +25,7 @@ export default async function ArtworkDetailPage({ params }) {
   return (
     <main className="content-width editorial-page detail-page">
       <Link className="text-link" href="/gallery">← Quay lại bộ sưu tập</Link>
-      {image && <div className="detail-image"> <Image src={image} alt={artwork.title} fill priority sizes="(max-width: 800px) 100vw, 60vw" unoptimized /> </div>}
+      {image && <div className="detail-image"> <Image src={image} alt={artwork.title} fill priority sizes="(max-width: 800px) 100vw, 60vw" /> </div>}
       <p className="section-index">TÁC PHẨM NFT · #{artwork.tokenId ?? "Chưa mint"}</p>
       <h1>{artwork.title}</h1>
       <p className="page-intro">{artwork.description || "Tác phẩm được giới thiệu trên ArtMarket."}</p>

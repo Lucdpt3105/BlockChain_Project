@@ -185,4 +185,10 @@ summary { cursor: pointer; min-height: 44px; padding: 12px 0; }
 .dashboard-nav { display: flex; gap: 24px; padding-top: 24px; color: #c2c1cf; font-size: 14px; }
 .dashboard-nav a:hover, .site-header nav a:hover { color: #fff; }
 .site-header nav a { display: inline-flex; align-items: center; color: #c2c1cf; font-size: 14px; }
+.create-panel textarea, .profile-form textarea { width: 100%; min-width: 0; padding: 12px 16px; border: 1px solid #4a506c; border-radius: 8px; background: #161826; color: #f4f3f8; resize: vertical; }
+.field-error { margin-top: 8px; color: #ffc4d2; font-size: 12px; line-height: 1.5; }
+.profile-form { display: grid; gap: 8px; max-width: 720px; padding: 28px; border: 1px solid #ffffff18; border-radius: 20px; background: #1d2540a6; }
+.profile-form label { margin: 12px 0 0; }
+.profile-form .button { justify-self: start; margin-top: 12px; }
+.form-feedback { color: #b9c7ff; font-size: 14px; margin: 8px 0; }
 @media (max-width: 640px) { .editorial-page { padding-top: 32px; padding-bottom: 56px; } .guide-steps { grid-template-columns: 1fr; } .detail-facts { grid-template-columns: 1fr; } .site-header nav a { font-size: 12px; } }

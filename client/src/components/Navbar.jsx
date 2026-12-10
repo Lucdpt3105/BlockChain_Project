@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { FiArrowUpRight } from "react-icons/fi";
 import logo from "../assets/logo.png";
 import { shortenAddress } from "../utils/shortenAddress";
@@ -7,7 +8,7 @@ import { shortenAddress } from "../utils/shortenAddress";
 export const Navbar = ({ currentAccount, balance, onConnect, onNavigate }) => (
   <header className="site-header content-width">
     <Link href="/" className="brand" aria-label="ArtMarket — Trang chủ">
-      <img src={logo} alt="Krypt" className="brand-logo" />
+      <Image src={logo} alt="ArtMarket" className="brand-logo" priority />
     </Link>
     <nav aria-label="Điều hướng chính">
       <button type="button" onClick={() => onNavigate("market")}>

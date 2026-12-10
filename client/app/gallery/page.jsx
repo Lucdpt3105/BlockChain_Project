@@ -21,7 +21,7 @@ export default async function GalleryPage() {
             return (
               <Link className="artwork-card server-artwork-card" href={`/artworks/${artwork.id}`} key={artwork.id}>
                 <div className="artwork-placeholder">
-                  {image && <Image src={image} alt={artwork.title} fill sizes="(max-width: 640px) 100vw, (max-width: 900px) 50vw, 33vw" unoptimized />}
+                  {image && <Image src={image} alt={artwork.title} fill sizes="(max-width: 640px) 100vw, (max-width: 900px) 50vw, 33vw" />}
                   <span className="token-number">#{artwork.tokenId}</span>
                 </div>
                 <div className="artwork-body">

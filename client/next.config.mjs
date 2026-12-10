@@ -2,6 +2,7 @@ const backendOrigin = process.env.BACKEND_API_URL || `http://127.0.0.1:${process
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  turbopack: { root: process.cwd() },
   images: {
     remotePatterns: [{ protocol: "https", hostname: "ipfs.io" }],
   },

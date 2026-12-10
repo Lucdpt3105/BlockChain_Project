@@ -1,11 +1,12 @@
 import React from "react";
 import Link from "next/link";
+import Image from "next/image";
 import logo from "../assets/logo.png";
 
 export const Footer = () => (
   <footer className="site-footer content-width">
     <Link className="brand" href="/" aria-label="ArtMarket — Trang chủ">
-      <img src={logo} alt="Krypt" className="brand-logo footer-logo" />
+      <Image src={logo} alt="ArtMarket" className="brand-logo footer-logo" />
     </Link>
     <span>Nghệ thuật, thuộc về bạn.</span>
     <span>Hardhat Local · 31337</span>
