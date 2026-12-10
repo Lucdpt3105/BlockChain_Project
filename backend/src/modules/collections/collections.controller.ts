@@ -1,0 +1,115 @@
+import { Request, Response } from "express";
+import { UserRole } from "@prisma/client";
+import { z } from "zod";
+import { AuthenticatedRequest } from "../../common/middlewares/auth.middleware";
+import { prisma } from "../../config/prisma";
+
+const createCollectionSchema = z.object({
+  name: z.string().trim().min(3).max(80),
+  description: z.string().trim().max(500).optional(),
+});
+
+const updateCollectionSchema = createCollectionSchema.partial().refine(
+  (value) => Object.keys(value).length > 0,
+  "Cần có ít nhất một trường để cập nhật."
+);
+
+export class CollectionsController {
+  static async addArtwork(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const artworkId = req.body?.artworkId;
+    if (typeof artworkId !== "string" || !artworkId) { res.status(400).json({ error: "artworkId là bắt buộc." }); return; }
+    try {
+      const [collection, artwork] = await Promise.all([
+        prisma.collection.findUnique({ where: { id: req.params.id } }),
+        prisma.artwork.findUnique({ where: { id: artworkId } }),
+      ]);
+      if (!collection || !artwork) { res.status(404).json({ error: "Không tìm thấy bộ sưu tập hoặc tác phẩm." }); return; }
+      if (collection.ownerId !== req.user!.userId || artwork.artistId !== req.user!.userId) { res.status(403).json({ error: "Chỉ chủ sở hữu mới được thêm tác phẩm." }); return; }
+      const updated = await prisma.artwork.update({ where: { id: artwork.id }, data: { collectionId: collection.id } });
+      res.json({ success: true, artwork: updated });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  }
+
+  static async removeArtwork(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const artworkId = req.body?.artworkId;
+    if (typeof artworkId !== "string" || !artworkId) { res.status(400).json({ error: "artworkId là bắt buộc." }); return; }
+    try {
+      const collection = await prisma.collection.findUnique({ where: { id: req.params.id } });
+      if (!collection) { res.status(404).json({ error: "Không tìm thấy bộ sưu tập." }); return; }
+      if (collection.ownerId !== req.user!.userId && req.user!.role !== UserRole.ADMIN) { res.status(403).json({ error: "Bạn không có quyền chỉnh sửa bộ sưu tập này." }); return; }
+      const artwork = await prisma.artwork.findFirst({ where: { id: artworkId, collectionId: collection.id } });
+      if (!artwork) { res.status(404).json({ error: "Tác phẩm không thuộc bộ sưu tập này." }); return; }
+      await prisma.artwork.update({ where: { id: artwork.id }, data: { collectionId: null } });
+      res.status(204).end();
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  }
+
+  static async list(_req: Request, res: Response): Promise<void> {
+    try {
+      const collections = await prisma.collection.findMany({
+        orderBy: { createdAt: "desc" },
+        include: { owner: { select: { walletAddress: true, username: true } }, _count: { select: { artworks: true } } },
+      });
+      res.json({ success: true, count: collections.length, collections });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  }
+
+  static async getById(req: Request, res: Response): Promise<void> {
+    try {
+      const collection = await prisma.collection.findUnique({
+        where: { id: req.params.id },
+        include: {
+          owner: { select: { walletAddress: true, username: true } },
+          artworks: { orderBy: { createdAt: "desc" }, select: { id: true, title: true, thumbnailUrl: true, tokenId: true, status: true } },
+        },
+      });
+      if (!collection) { res.status(404).json({ error: "Không tìm thấy bộ sưu tập." }); return; }
+      res.json({ success: true, collection });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  }
+
+  static async create(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const parsed = createCollectionSchema.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: parsed.error.issues[0]?.message || "Thông tin bộ sưu tập không hợp lệ." }); return; }
+    try {
+      const collection = await prisma.collection.create({ data: { ...parsed.data, ownerId: req.user!.userId } });
+      res.status(201).json({ success: true, collection });
+    } catch (error: any) {
+      res.status(error.code === "P2002" ? 409 : 500).json({ error: error.code === "P2002" ? "Tên bộ sưu tập đã tồn tại." : error.message });
+    }
+  }
+
+  static async update(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const parsed = updateCollectionSchema.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: parsed.error.issues[0]?.message || "Thông tin cập nhật không hợp lệ." }); return; }
+    try {
+      const collection = await prisma.collection.findUnique({ where: { id: req.params.id } });
+      if (!collection) { res.status(404).json({ error: "Không tìm thấy bộ sưu tập." }); return; }
+      if (collection.ownerId !== req.user!.userId && req.user!.role !== UserRole.ADMIN) { res.status(403).json({ error: "Bạn không có quyền cập nhật bộ sưu tập này." }); return; }
+      const updated = await prisma.collection.update({ where: { id: collection.id }, data: parsed.data });
+      res.json({ success: true, collection: updated });
+    } catch (error: any) {
+      res.status(error.code === "P2002" ? 409 : 500).json({ error: error.code === "P2002" ? "Tên bộ sưu tập đã tồn tại." : error.message });
+    }
+  }
+
+  static async remove(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const collection = await prisma.collection.findUnique({ where: { id: req.params.id } });
+      if (!collection) { res.status(404).json({ error: "Không tìm thấy bộ sưu tập." }); return; }
+      if (collection.ownerId !== req.user!.userId && req.user!.role !== UserRole.ADMIN) { res.status(403).json({ error: "Bạn không có quyền xóa bộ sưu tập này." }); return; }
+      await prisma.collection.delete({ where: { id: collection.id } });
+      res.status(204).end();
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  }
+}

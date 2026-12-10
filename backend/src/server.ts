@@ -8,6 +8,7 @@ import authRoutes from "./modules/auth/auth.routes";
 import artworksRoutes from "./modules/artworks/artworks.routes";
 import usersRoutes from "./modules/users/users.routes";
 import assistantRoutes from "./modules/assistant/assistant.routes";
+import collectionsRoutes from "./modules/collections/collections.routes";
 import { NextFunction } from "express";
 import rateLimit from "express-rate-limit";
 
@@ -35,6 +36,7 @@ app.use("/uploads", express.static(path.resolve(process.cwd(), "uploads")));
 app.use("/api/auth", authRoutes);
 app.use("/api/artworks", artworksRoutes);
 app.use("/api/users", usersRoutes);
+app.use("/api/collections", collectionsRoutes);
 app.use("/api/assistant", assistantRoutes);
 
 // Health check endpoint

@@ -18,6 +18,7 @@ export const Navbar = ({ currentAccount, balance, onConnect, onNavigate }) => (
         Của tôi
       </button>
       <Link href="/gallery">Bộ sưu tập</Link>
+      <Link href="/collections">Tuyển tập</Link>
       <Link href="/how-it-works">Hướng dẫn</Link>
     </nav>
     {!currentAccount ? (
