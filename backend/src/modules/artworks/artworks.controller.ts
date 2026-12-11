@@ -6,7 +6,7 @@ import { prisma } from "../../config/prisma";
 import { ArtworkStatus } from "@prisma/client";
 import { ethers } from "ethers";
 import fs from "fs";
-import { getArtNFTContract, getArtMarketplaceContract } from "../../config/blockchain";
+import { getArtNFTContract, getArtMarketplaceContract, provider } from "../../config/blockchain";
 import { verifiedReceipt, parsedEvents, reconcileArtwork } from "./chainSync";
 import { readArtworkAttributes } from "./metadataReader";
 import { ArtNFTConfig } from "../../config/blockchain";
@@ -186,9 +186,13 @@ export class ArtworksController {
       if (!artwork?.tokenId) throw new Error("Tác phẩm chưa được mint.");
       const market = getArtMarketplaceContract();
       const nft = getArtNFTContract();
-      const receipt = await verifiedReceipt(req.body.txHash, String(market.target));
+      const submitted = await provider.getTransactionReceipt(req.body.txHash);
+      const isTransfer = submitted?.to?.toLowerCase() === String(nft.target).toLowerCase();
+      const receipt = await verifiedReceipt(req.body.txHash, String(isTransfer ? nft.target : market.target));
       if (receipt.from.toLowerCase() !== req.user?.walletAddress) throw new Error("Giao dịch không thuộc ví đang đăng nhập.");
-      const match = parsedEvents(receipt, market).some(event => ["ItemListed", "ItemSold", "ItemCanceled", "ListingPriceUpdated"].includes(event.name) && event.args.nftAddress.toLowerCase() === String(nft.target).toLowerCase() && Number(event.args.tokenId) === artwork.tokenId);
+      const match = isTransfer
+        ? parsedEvents(receipt, nft).some(event => event.name === "Transfer" && Number(event.args.tokenId) === artwork.tokenId && event.args.from.toLowerCase() === req.user!.walletAddress)
+        : parsedEvents(receipt, market).some(event => ["ItemListed", "ItemSold", "ItemCanceled", "ListingPriceUpdated"].includes(event.name) && event.args.nftAddress.toLowerCase() === String(nft.target).toLowerCase() && Number(event.args.tokenId) === artwork.tokenId);
       if (!match) throw new Error("Giao dịch không khớp tác phẩm.");
       res.json({ success: true, artwork: await reconcileArtwork(artwork.id) });
     } catch (error: any) { res.status(400).json({ error: error.message }); }
@@ -287,9 +291,28 @@ export class ArtworksController {
 
       const attributes = await readArtworkAttributes(artwork.metadataIpfsCid);
       const operationHashes = new Set(artwork.seedOperations.map(item => item.txHash));
+      const saleHashes = new Set(artwork.transactions.map(item => item.txHash));
+      const transferHistory: { kind: string; txHash: string; blockNumber: number; price: null; fromAddress: string; toAddress: string; createdAt: Date }[] = [];
+      if (artwork.tokenId) {
+        try {
+          const nft = getArtNFTContract();
+          const latest = await provider.getBlockNumber();
+          const firstBlock = artwork.seedOperations.length ? Math.max(...artwork.seedOperations.map(item => item.blockNumber)) + 1 : Number(process.env.DEPLOYMENT_BLOCK || 0);
+          for (let start = firstBlock; start <= latest; start += 2000) {
+            const logs = await nft.queryFilter(nft.filters.Transfer(null, null, artwork.tokenId), start, Math.min(start + 1999, latest));
+            for (const log of logs) {
+              if (!(log instanceof ethers.EventLog) || operationHashes.has(log.transactionHash) || saleHashes.has(log.transactionHash)) continue;
+              const block = await provider.getBlock(log.blockNumber);
+              transferHistory.push({ kind: log.args.from === ethers.ZeroAddress ? "MINT" : "TRANSFER", txHash: log.transactionHash, blockNumber: log.blockNumber,
+                price: null, fromAddress: log.args.from.toLowerCase(), toAddress: log.args.to.toLowerCase(), createdAt: new Date(Number(block?.timestamp || 0) * 1000) });
+            }
+          }
+        } catch { /* Existing database history remains available if RPC is offline. */ }
+      }
       const history = [
         ...artwork.seedOperations.map(item => ({ kind: item.kind, txHash: item.txHash, blockNumber: item.blockNumber, price: item.price, fromAddress: item.fromAddress, toAddress: item.toAddress, createdAt: item.createdAt })),
         ...artwork.transactions.filter(item => !operationHashes.has(item.txHash)).map(item => ({ kind: "BUY", txHash: item.txHash, blockNumber: item.blockNumber, price: item.price, fromAddress: item.seller.walletAddress, toAddress: item.buyer.walletAddress, createdAt: item.createdAt })),
+        ...transferHistory,
       ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
       res.status(200).json({ success: true, artwork: {
         ...artwork, attributes, history,
