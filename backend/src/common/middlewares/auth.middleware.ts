@@ -6,7 +6,7 @@ import { jwtSecret as JWT_SECRET } from "../../config/security";
 
 export interface AuthenticatedUser {
   userId: string;
-  walletAddress: string;
+  walletAddress: string | null;
   role: UserRole;
 }
 
