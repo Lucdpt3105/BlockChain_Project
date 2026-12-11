@@ -1,84 +1,111 @@
-# Web3 Art Marketplace (Nền tảng Giao dịch Tranh & Ảnh Nghệ thuật NFT)
+# ArtMarket
 
-> **Mục đích:** Đồ án môn học Blockchain / Web3 - 100% sử dụng mạng thử nghiệm (Sepolia Testnet / Local Node) và các dịch vụ miễn phí (Free Tier). Dự án không sử dụng tiền thật và phục vụ hoàn toàn cho mục đích học tập.
+ArtMarket là marketplace học tập để nghệ sĩ giới thiệu tác phẩm, mint NFT, niêm yết và mua bán bằng ví Ethereum thử nghiệm. Ảnh được xử lý và metadata lưu trên IPFS hoặc local storage; thông tin hồ sơ, tác phẩm và bộ sưu tập lưu trong PostgreSQL.
 
----
+## Stack
 
-## 📁 Cấu trúc Thư mục Chuẩn (Monorepo)
+- **Frontend:** Next.js App Router, React, Tailwind CSS, React Hook Form, Zod.
+- **Backend:** Node.js, Express, TypeScript, REST API.
+- **Database:** PostgreSQL, Prisma ORM.
+- **Blockchain:** Solidity, Hardhat, ethers.js, MetaMask.
+- **Trợ lý dự án:** dịch vụ AI/RAG riêng trong `ai_service/` (tùy chọn khi chạy local).
 
-```text
-BlockChain_Project/
-├── smart_contract/             # Dự án Hardhat Smart Contracts (Solidity)
-│   ├── contracts/              # Mã nguồn hợp đồng (ArtNFT.sol, ArtMarketplace.sol)
-│   ├── scripts/                # Script deploy lên Localhost & Sepolia Testnet
-│   ├── test/                   # Unit test hợp đồng
-│   ├── hardhat.config.js       # Cấu hình mạng Hardhat / Sepolia
-│   └── .env.example            # Mẫu biến môi trường smart contract
-│
-├── backend/                    # Backend API (Express.js + TypeScript + Modular Monolith)
-│   ├── prisma/                 # PostgreSQL Prisma Schema & Migrations
-│   ├── src/
-│   │   ├── config/             # Cấu hình Prisma, Pinata IPFS, Provider
-│   │   ├── common/             # Middlewares (Auth, ErrorHandler, Multer Upload)
-│   │   ├── modules/            # Các module nghiệp vụ (auth, users, artworks, transactions)
-│   │   ├── listeners/          # Lắng nghe sự kiện từ Blockchain đồng bộ về DB
-│   │   └── server.ts           # Điểm khởi chạy server
-│   ├── uploads/                # Lưu trữ thumbnail ảnh cục bộ
-│   └── .env.example            # Mẫu biến môi trường backend
-│
-├── client/                     # Frontend DApp (React / Vite / Next.js)
-│   ├── src/                    # Giao diện người dùng, kết nối ví MetaMask
-│   └── .env.example            # Mẫu biến môi trường frontend
-│
-├── Myself/                     # Tài liệu thiết kế, ý tưởng và lộ trình dự án (myIdea.md, Phase.md)
-├── docker-compose.yml          # Khởi chạy PostgreSQL cục bộ qua Docker
-└── README.md                   # Tài liệu hướng dẫn dự án
-```
+Frontend dùng Context API cho trạng thái ví/marketplace. Trang chủ, gallery, hồ sơ nghệ sĩ, tác phẩm và bộ sưu tập được render phía server khi cần dữ liệu mới; trang giới thiệu dùng ISR theo chu kỳ một giờ; các trang hướng dẫn được render tĩnh. Xác thực chữ ký ví được gọi qua Next.js Server Action. Hai form tạo tác phẩm và cập nhật hồ sơ dùng React Hook Form + Zod.
 
----
+## Yêu cầu môi trường
 
-## Luồng tích hợp hiện tại
+- Node.js **20.9 trở lên** và npm.
+- Docker Desktop.
+- MetaMask nếu muốn thực hiện giao dịch blockchain.
 
-Giao diện chính ở `client/src`; thư mục tham chiếu `client/pref` đã được xóa sau khi áp dụng phong cách.
+## Chạy local
 
-Luồng: ký SIWE → tải ảnh/metadata → mint → xác minh receipt → đăng bán → mua bằng ví thứ hai → đồng bộ quyền sở hữu và lịch sử trong PostgreSQL. Bộ sưu tập đọc API không cần cài ví. Khi API tạm lỗi sau giao dịch, dùng **Đồng bộ lại**, không gửi lại giao dịch.
+Mỗi khối dưới đây chạy trong một terminal riêng. Tại lần cài đầu tiên, chạy `npm install --package-lock=false` trong `client`, `backend` và `smart_contract`. Lockfiles bị bỏ tracking theo yêu cầu của dự án.
 
-### Chạy bản tích hợp cục bộ
+### 1. PostgreSQL
 
-1. PostgreSQL: `docker compose up -d postgres_db` tại gốc. Không xóa volume.
-2. Trong `smart_contract`: `npm run node -- --hostname 127.0.0.1`; cửa sổ khác chạy `npm run deploy:local` rồi `npm run export:frontend`.
-3. Trong `backend`: `node scripts/local-prisma.cjs db push` (chỉ DB Docker của dự án; không thêm cờ xóa dữ liệu), `npm run build`, rồi `npm run dev:local`. Runner local lấy cấu hình DB từ container trong bộ nhớ, dùng lưu ảnh HTTP cục bộ và API cổng **4002**. Không dùng runner này khi triển khai công khai.
-4. Trong `client`: `npm run dev -- --host 127.0.0.1 --port 3000 --strictPort`. Mở http://127.0.0.1:3000, MetaMask dùng mạng 31337.
-5. Kiểm thử xuyên suốt: trong `backend`, `npm run test:integration`. Dùng tài khoản RPC cục bộ số 1/2, tạo dữ liệu kiểm thử được ghi rõ trong tên. Không dùng trên mạng công khai. `smart_contract/npm test` chạy kiểm thử contract.
+Tại thư mục gốc:
 
-`client/.env.example` và `backend/.env.example` liệt kê cấu hình triển khai. Bản production cần HTTPS, DB riêng và migration được quản lý, Pinata thật, JWT riêng, contract testnet và `DEPLOYMENT_BLOCK` đúng. Lưu cục bộ không phải IPFS công khai. Đồng bộ đọc bù lịch sử khi tải gallery; phù hợp dữ liệu đồ án, chưa tối ưu cho quy mô lớn hoặc nhiều API replica. Cần xử lý xác nhận nhiều block/reorg trước dùng ngoài testnet.
-
-## Hướng dẫn cũ (tham khảo)
-
-Các lệnh dưới đây chưa bao gồm triển khai contract và cấu hình tích hợp phía trên.
-
-### 1. Khởi động Database (PostgreSQL)
 ```powershell
-docker-compose up -d
+docker compose up -d postgres_db
 ```
 
-### 2. Smart Contract (Hardhat)
+Docker công bố PostgreSQL ở `127.0.0.1:5433` để tránh đụng PostgreSQL cài sẵn trên Windows. Volume `postgres_data` giữ dữ liệu giữa các lần khởi động.
+
+### 2. Hardhat local chain
+
 ```powershell
 cd smart_contract
-npm install
-npx hardhat node
+npm install --package-lock=false
+npm run node -- --hostname 127.0.0.1
 ```
 
-### 3. Backend (Express API)
+Ở terminal khác:
+
+```powershell
+cd smart_contract
+npm run deploy:local
+npm run export:frontend
+```
+
+Hardhat RPC dùng `http://127.0.0.1:8545`, chain ID `31337`. Thêm mạng này vào MetaMask và dùng một tài khoản thử nghiệm do Hardhat cung cấp.
+
+### 3. Backend và database schema
+
 ```powershell
 cd backend
-npm install
+npm install --package-lock=false
+Copy-Item .env.example .env
+node scripts/local-prisma.cjs db push
+npm run build
+npm run dev:local
+```
+
+Runner local đọc credentials từ container Docker trong bộ nhớ, dùng database tại cổng `5433`, lưu file cục bộ và chạy API ở `http://127.0.0.1:4002`. Không dùng runner local này khi deploy công khai. Kiểm tra API tại `http://127.0.0.1:4002/health`.
+
+### 4. Next.js frontend
+
+```powershell
+cd client
+npm install --package-lock=false
+Copy-Item .env.example .env.local
 npm run dev
 ```
 
-### 4. Client (Frontend)
-```powershell
-cd client
-npm install
-npm run dev
-```
+Mở `http://127.0.0.1:3000`. Next.js proxy `/api` và `/uploads` sang backend local. Có thể đặt `BACKEND_API_URL` trong `client/.env.local` nếu backend chạy ở địa chỉ khác.
+
+### 5. Trợ lý AI (tùy chọn)
+
+`ai_service/` là dịch vụ Python riêng. Cài các package trong `ai_service/requirements.txt`, cấu hình theo `ai_service/.env.example`, rồi chạy service theo hướng dẫn trong mã nguồn. Frontend và backend marketplace vẫn chạy được khi AI service tắt.
+
+## Các trang chính
+
+| Route | Nội dung | Render |
+| --- | --- | --- |
+| `/` | Marketplace và kết nối ví | SSR |
+| `/gallery` | Tác phẩm đang niêm yết | SSR |
+| `/artworks/[id]` | Chi tiết tác phẩm | SSR, metadata động |
+| `/artists/[walletAddress]` | Hồ sơ nghệ sĩ | SSR |
+| `/collections` và `/collections/[id]` | Bộ sưu tập nghệ sĩ | SSR |
+| `/create` | Upload và mint NFT | Client interaction |
+| `/dashboard/profile` | Cập nhật hồ sơ | Client interaction |
+| `/about` | Giới thiệu | ISR, revalidate mỗi giờ |
+| `/how-it-works` | Hướng dẫn sử dụng | Static rendering |
+
+## API chính
+
+- `GET /api/artworks`, `GET /api/artworks/:id`, `POST /api/artworks/upload`, `POST /api/artworks/:id/confirm-mint`, `POST /api/artworks/:id/sync`
+- `GET /api/users/:walletAddress`, `PUT /api/users/profile`; `GET /api/users` dành cho ADMIN.
+- `GET/POST /api/collections`, `GET/PUT/DELETE /api/collections/:id`.
+- `POST/DELETE /api/collections/:id/artworks` để thêm hoặc gỡ tác phẩm khỏi bộ sưu tập.
+- `GET /api/auth/nonce`, `POST /api/auth/verify`, `POST /api/auth/refresh`, `POST /api/auth/logout`.
+
+Access token JWT sống 15 phút; refresh token được lưu dạng hash trong PostgreSQL, xoay vòng khi làm mới và đặt trong cookie HttpOnly ở Next.js. Vai trò mặc định là `USER`; tài khoản `ADMIN` được quản trị trong database.
+
+## Cấu hình và lưu ý
+
+- Không commit `.env`, khóa riêng, JWT secret hoặc Pinata credentials. Các file `.env.example` chỉ chứa cấu hình mẫu.
+- `STORAGE_MODE=local` dành cho demo offline; local simulator không tạo dữ liệu IPFS công khai.
+- Smart contract dùng local chain khi demo. Cần deploy và đặt contract address/RPC riêng trước khi dùng testnet.
+- Các thao tác marketplace phải hoàn tất giao dịch trên chain; backend xác minh receipt rồi mới đồng bộ dữ liệu.
+- Xem `Myself/Phase.md` và `Myself/Knowledge.md` để đọc kế hoạch và ghi chú thiết kế của nhóm.

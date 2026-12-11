@@ -10,6 +10,12 @@ import { getArtNFTContract, getArtMarketplaceContract } from "../../config/block
 import { verifiedReceipt, parsedEvents, reconcileArtwork } from "./chainSync";
 
 export class ArtworksController {
+  static async mine(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const artworks = await prisma.artwork.findMany({ where: { OR: [{ ownerId: req.user!.userId }, { artistId: req.user!.userId }] }, orderBy: { createdAt: "desc" }, include: { owner: { select: { id: true, walletAddress: true, username: true } }, artist: { select: { id: true, walletAddress: true, username: true } } } });
+      res.json({ success: true, count: artworks.length, artworks });
+    } catch { res.status(500).json({ error: "Không tải được NFT của bạn." }); }
+  }
   /**
    * Pipeline Xử lý Fullstack Ảnh & Đẩy IPFS:
    * 1. Nhận file ảnh gốc từ Multer
@@ -22,6 +28,7 @@ export class ArtworksController {
     req: AuthenticatedRequest,
     res: Response
   ): Promise<void> {
+    let phase: "image" | "storage" | "database" = "image";
     try {
       if (!req.file) {
         res.status(400).json({ error: "Vui lòng chọn file tranh/ảnh để tải lên." });
@@ -32,6 +39,7 @@ export class ArtworksController {
         res.status(401).json({ error: "Yêu cầu đăng nhập ví trước khi tạo tác phẩm." });
         return;
       }
+      if (!req.user.walletAddress) { res.status(403).json({ error: "Hãy liên kết MetaMask trước khi tạo NFT." }); return; }
 
       const { title, description, price } = req.body;
 
@@ -55,6 +63,7 @@ export class ArtworksController {
       );
 
       // 2. Tải ảnh gốc lên IPFS
+      phase = "storage";
       const originalIpfsCid = await uploadFileToIPFS(
         req.file.path,
         req.file.originalname
@@ -87,6 +96,7 @@ export class ArtworksController {
       const metadataUri = metadataIpfsCid;
 
       // 5. Lưu bản ghi vào PostgreSQL
+      phase = "database";
       const artwork = await prisma.artwork.create({
         data: {
           title,
@@ -118,10 +128,13 @@ export class ArtworksController {
         thumbnailUrl: processed.thumbnailUrl,
       });
     } catch (error: any) {
-      console.error("[Upload] Error in uploadAndPrepareMint:", error);
-      res.status(500).json({
-        error: "Lỗi trong quá trình xử lý ảnh hoặc tải lên IPFS.",
-      });
+      console.error(`[Upload] Failed during ${phase}:`, error);
+      const messages = {
+        image: "Không xử lý được ảnh. Hãy chọn ảnh JPG, PNG, WEBP hoặc GIF hợp lệ.",
+        storage: "Không lưu được ảnh hoặc metadata. Hãy kiểm tra cấu hình lưu trữ rồi thử lại.",
+        database: "Ảnh đã xử lý nhưng không lưu được tác phẩm vào cơ sở dữ liệu. Hãy thử lại.",
+      };
+      res.status(phase === "image" ? 422 : phase === "storage" ? 503 : 500).json({ error: messages[phase] });
     } finally {
       if (req.file) fs.promises.unlink(req.file.path).catch(() => undefined);
     }
@@ -135,6 +148,7 @@ export class ArtworksController {
     res: Response
   ): Promise<void> {
     try {
+      if (!req.user?.walletAddress) { res.status(403).json({ error: "Hãy liên kết ví trước khi xác nhận NFT." }); return; }
       const { id } = req.params;
       const artwork = await prisma.artwork.findUnique({ where: { id } });
       if (!artwork || artwork.artistId !== req.user?.userId) { res.status(403).json({ error: "Không có quyền xác nhận tác phẩm." }); return; }
@@ -146,6 +160,15 @@ export class ArtworksController {
       const tokenId = Number(mint.args.tokenId);
       if (!Number.isSafeInteger(tokenId) || (artwork.tokenId && artwork.tokenId !== tokenId)) throw new Error("Token không khớp.");
       if (await nft.tokenURI(tokenId) !== artwork.metadataIpfsCid) throw new Error("Metadata không khớp.");
+      if (process.env.STORAGE_MODE === "local" && Number(process.env.CHAIN_ID) === 31337) {
+        const previous = await prisma.artwork.findUnique({ where: { tokenId } });
+        if (previous && previous.id !== id) {
+          // A reset local chain can reuse token numbers. Keep the old artwork and
+          // history, but detach its obsolete chain identity only after URI verification.
+          if (previous.metadataIpfsCid === artwork.metadataIpfsCid) throw new Error("Token đã được liên kết với tác phẩm khác.");
+          await prisma.artwork.update({ where: { id: previous.id }, data: { tokenId: null, status: ArtworkStatus.PENDING } });
+        }
+      }
       await prisma.artwork.update({ where: { id }, data: { tokenId, ...(artwork.tokenId ? {} : { status: ArtworkStatus.DRAFT }) } });
       const updated = await reconcileArtwork(id);
       res.json({ success: true, artwork: updated });
@@ -156,6 +179,7 @@ export class ArtworksController {
 
   static async syncTransaction(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
+      if (!req.user?.walletAddress) { res.status(403).json({ error: "Hãy liên kết ví trước khi đồng bộ giao dịch." }); return; }
       const artwork = await prisma.artwork.findUnique({ where: { id: req.params.id } });
       if (!artwork?.tokenId) throw new Error("Tác phẩm chưa được mint.");
       const market = getArtMarketplaceContract();
@@ -180,8 +204,25 @@ export class ArtworksController {
         if (typeof status !== "string" || !Object.values(ArtworkStatus).includes(status as ArtworkStatus)) { res.status(400).json({ error: "Trạng thái không hợp lệ." }); return; }
         whereClause.status = status as ArtworkStatus;
       }
-      const minted = await prisma.artwork.findMany({ where: { tokenId: { not: null } }, select: { id: true } });
-      for (const item of minted) await reconcileArtwork(item.id);
+      const minted = await prisma.artwork.findMany({ where: { tokenId: { not: null } }, select: { id: true, tokenId: true, metadataIpfsCid: true } });
+      const currentIds: string[] = [];
+      const localChain = process.env.STORAGE_MODE === "local" && Number(process.env.CHAIN_ID) === 31337;
+      const nft = getArtNFTContract();
+      for (const item of minted) {
+        if (localChain) {
+          // Hardhat resets independently of PostgreSQL. Preserve old rows, but do not
+          // display/reconcile a token missing from this chain or reused for another URI.
+          try {
+            if (await nft.tokenURI(item.tokenId) !== item.metadataIpfsCid) continue;
+          } catch (error: any) {
+            if (ethers.isError(error, "CALL_EXCEPTION") && error.data && nft.interface.parseError(error.data)?.name === "ERC721NonexistentToken") continue;
+            throw error;
+          }
+        }
+        await reconcileArtwork(item.id);
+        currentIds.push(item.id);
+      }
+      whereClause.id = { in: currentIds };
       if (artist) {
         whereClause.artist = {
           walletAddress: (artist as string).toLowerCase(),

@@ -1,4 +1,4 @@
-const base = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+const base = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
 export const assetUrl = (uri) => uri?.startsWith("/") ? `${base}${uri}` : uri?.startsWith("ipfs://") ? `https://ipfs.io/ipfs/${uri.slice(7)}` : uri;
 export async function api(path, { token, body, ...options } = {}) {
   const form = body instanceof FormData;

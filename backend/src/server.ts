@@ -8,8 +8,10 @@ import authRoutes from "./modules/auth/auth.routes";
 import artworksRoutes from "./modules/artworks/artworks.routes";
 import usersRoutes from "./modules/users/users.routes";
 import assistantRoutes from "./modules/assistant/assistant.routes";
+import collectionsRoutes from "./modules/collections/collections.routes";
 import { NextFunction } from "express";
 import rateLimit from "express-rate-limit";
+import { startBlockchainListener } from "./listeners/blockchainListener";
 
 dotenv.config();
 
@@ -35,6 +37,7 @@ app.use("/uploads", express.static(path.resolve(process.cwd(), "uploads")));
 app.use("/api/auth", authRoutes);
 app.use("/api/artworks", artworksRoutes);
 app.use("/api/users", usersRoutes);
+app.use("/api/collections", collectionsRoutes);
 app.use("/api/assistant", assistantRoutes);
 
 // Health check endpoint
@@ -58,9 +61,7 @@ app.listen(PORT, () => {
   console.log(`🚀 [Backend API] Server running on http://localhost:${PORT}`);
   console.log(`🖼️ [Uploads] Serving processed images at http://localhost:${PORT}/uploads`);
   console.log(`=======================================================`);
-
-  // Reconciliation on gallery refresh and explicit receipt sync replaces the old
-  // fire-and-forget listener; it also catches sales missed during downtime.
+  startBlockchainListener();
 });
 
 export default app;

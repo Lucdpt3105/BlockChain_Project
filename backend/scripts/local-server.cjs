@@ -4,7 +4,7 @@ require('./local-config.cjs');
 const url = new URL(process.env.DATABASE_URL || 'http://missing');
 if (!['localhost','127.0.0.1'].includes(url.hostname)) throw new Error('Local runner requires a loopback DATABASE_URL.');
 process.env.RPC_URL='http://127.0.0.1:8545';
-process.env.CLIENT_URL='http://127.0.0.1:3000';
+process.env.CLIENT_URL=process.env.LOCAL_CLIENT_URL || 'http://127.0.0.1:3000';
 process.env.PORT=process.env.LOCAL_API_PORT || '4002';
 process.env.PUBLIC_API_URL=`http://127.0.0.1:${process.env.PORT}`;
 process.env.STORAGE_MODE='local';
