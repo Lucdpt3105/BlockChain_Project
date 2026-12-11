@@ -334,7 +334,7 @@ export class ArtworksController {
       res.status(200).json({ success: true, artwork: {
         ...artwork, attributes, history,
         blockchain: { chainId: artwork.seedRun?.chainId || Number(process.env.CHAIN_ID || ArtNFTConfig.chainId || 31337), contractAddress: artwork.seedRun?.nftAddress || process.env.NFT_CONTRACT_ADDRESS || ArtNFTConfig.address,
-          mintTxHash: artwork.seedOperations.find(item => item.kind === "MINT")?.txHash || null },
+          mintTxHash: artwork.seedOperations.find(item => item.kind === "MINT")?.txHash || transferHistory.find(item => item.kind === "MINT")?.txHash || null },
       } });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
