@@ -6,10 +6,9 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { FaFacebookF } from "react-icons/fa";
 import { useAuth } from "../context/AuthContext";
 import { useMarketplace } from "../hooks";
-import { firebaseAuth, registerWithEmail, loginWithEmail, loginWithFacebook, firebaseError } from "../utils/firebaseAuth";
+import { firebaseAuth, registerWithEmail, loginWithEmail, firebaseError } from "../utils/firebaseAuth";
 import AuthShell from "./AuthShell";
 import MetaMaskMark from "./MetaMaskMark";
 
@@ -37,8 +36,6 @@ export default function WalletAuthForm({ mode }) {
   const registerMode = mode === "register";
   const [emailError, setEmailError] = useState("");
   const [walletError, setWalletError] = useState("");
-  const [facebookError, setFacebookError] = useState("");
-  const [pendingFacebook, setPendingFacebook] = useState(null);
   const [pendingWallet, setPendingWallet] = useState(false);
   const [busy, setBusy] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -49,7 +46,7 @@ export default function WalletAuthForm({ mode }) {
   });
   const enteredPassword = watch("password") || "";
   const strength = [enteredPassword.length >= 8, /[a-z]/i.test(enteredPassword), /\d/.test(enteredPassword), /[^\p{L}\p{N}]/u.test(enteredPassword)].filter(Boolean).length;
-  useEffect(() => { setEmailError(""); setWalletError(""); setFacebookError(""); setPendingFacebook(null); setPendingWallet(false); }, [mode]);
+  useEffect(() => { setEmailError(""); setWalletError(""); setPendingWallet(false); }, [mode]);
 
   async function submit(values) {
     setBusy("email"); setEmailError("");
@@ -79,23 +76,6 @@ export default function WalletAuthForm({ mode }) {
     } finally { setBusy(""); }
   }
 
-  async function useFacebook(confirmed = false) {
-    setBusy("facebook"); setFacebookError("");
-    try {
-      if (registerMode && !getValues("accepted")) throw new Error("Bạn cần đồng ý Điều khoản sử dụng và Chính sách bảo mật trước khi tạo tài khoản.");
-      const user = pendingFacebook || await loginWithFacebook();
-      try {
-        await signInFirebase(user, registerMode || confirmed ? "register" : "login", getValues("username").trim() || undefined, true);
-      } catch (error) {
-        if (error.requiresRegistration && !registerMode && !confirmed) { setPendingFacebook(user); setFacebookError("Facebook này chưa có tài khoản KRYPT. Xác nhận tạo tài khoản mới để tiếp tục."); return; }
-        throw error;
-      }
-      setPendingFacebook(null);
-      router.push(destination());
-    } catch (error) { setFacebookError(firebaseError(error)); }
-    finally { setBusy(""); }
-  }
-
   return <AuthShell variant={mode}>
     <div className="auth-form-heading"><h1>{registerMode ? "Tạo tài khoản." : "Chào mừng trở lại."}</h1><p>{registerMode ? "Bắt đầu hành trình của bạn cùng KRYPT." : "Đăng nhập để tiếp tục hành trình sáng tạo."}</p></div>
     <form onSubmit={handleSubmit(submit)} noValidate className="auth-fields">
@@ -112,9 +92,6 @@ export default function WalletAuthForm({ mode }) {
     {walletError && <p className="auth-error" role="alert">{walletError}</p>}
     <button className="auth-wallet-button" type="button" onClick={() => useWallet()} disabled={!!busy}><MetaMaskMark />{registerMode ? "Tiếp tục với MetaMask" : "MetaMask"}</button>
     {pendingWallet && <button className="button secondary full" type="button" onClick={() => useWallet("register")} disabled={!!busy}>Xác nhận tạo tài khoản bằng ví</button>}
-    {facebookError && <p className="auth-error" role="alert">{facebookError}</p>}
-    <button className="auth-wallet-button auth-facebook-button" type="button" onClick={() => useFacebook()} disabled={!!busy}><span className="auth-facebook-mark" aria-hidden="true"><FaFacebookF /></span>Tiếp tục với Facebook</button>
-    {pendingFacebook && <button className="button secondary full" type="button" onClick={() => useFacebook(true)} disabled={!!busy}>Xác nhận tạo tài khoản bằng Facebook</button>}
     <p className="auth-switch">{registerMode ? "Đã có tài khoản?" : "Chưa có tài khoản?"} <Link href={registerMode ? "/login" : "/register"}>{registerMode ? "Đăng nhập" : "Đăng ký ngay"}</Link></p>
   </AuthShell>;
 }

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../context/AuthContext";
 import { linkFirebaseIdentity } from "../../app/actions/auth";
-import { firebaseAuth, registerWithEmail, loginWithEmail, loginWithFacebook, linkFacebook, linkEmail, resendVerification, refreshVerifiedUser, changePassword, firebaseError } from "../utils/firebaseAuth";
+import { firebaseAuth, registerWithEmail, loginWithEmail, linkEmail, resendVerification, refreshVerifiedUser, changePassword, firebaseError } from "../utils/firebaseAuth";
 
 export default function ProfileSecurity({ user }) {
   const router = useRouter();
@@ -53,18 +53,10 @@ export default function ProfileSecurity({ user }) {
     if (!firebaseUser.emailVerified) { await resendVerification(); setFeedback("Đã gửi email xác thực. Hãy mở liên kết rồi quay lại đây."); return; }
     await finishLink(firebaseUser);
   }
-  async function facebookLink() {
-    const current = firebaseAuth().currentUser;
-    if (current && user.firebaseUid && current.uid !== user.firebaseUid) throw new Error("Danh tính Firebase hiện tại không khớp tài khoản KRYPT.");
-    const firebaseUser = current && user.firebaseUid ? await linkFacebook() : await loginWithFacebook();
-    await finishLink(firebaseUser);
-  }
-
   return <div className="profile-security">
     <section className="profile-card"><h2>Phương thức đăng nhập</h2>
       <p>Email: {user.firebaseEmailEnabled && user.emailVerifiedAt ? `Đã liên kết (${user.email})` : user.legacyEmail ? "Tài khoản cũ, cần chuyển sang Firebase" : "Chưa liên kết"}</p>
       <p>MetaMask: {user.walletAddress ? "Đã liên kết" : "Chưa liên kết"}</p>
-      <p>Facebook: {user.facebookLinkedAt ? "Đã liên kết" : "Chưa liên kết"}</p>
       <p>KRYPT không cho gỡ phương thức đăng nhập cuối cùng.</p>
     </section>
     {(!user.firebaseEmailEnabled || !user.emailVerifiedAt) && <section className="profile-card"><h2>Liên kết email Firebase</h2>
@@ -83,7 +75,6 @@ export default function ProfileSecurity({ user }) {
         <button className="button primary" disabled={busy}>Lưu mật khẩu</button>
       </form>
     </section>}
-    {!user.facebookLinkedAt && <section className="profile-card"><h2>Liên kết Facebook</h2><p>Facebook sẽ yêu cầu bạn xác nhận. Danh tính đã thuộc tài khoản khác sẽ bị từ chối.</p><button className="button secondary" type="button" disabled={busy} onClick={() => run(facebookLink)}>Liên kết Facebook</button></section>}
     {error && <p className="auth-error" role="alert">{error}</p>}{feedback && <p className="auth-success" role="status">{feedback}</p>}
     <button className="button secondary" type="button" disabled={busy} onClick={() => run(async () => { await signOut(); router.push("/"); })}>Đăng xuất</button>
   </div>;

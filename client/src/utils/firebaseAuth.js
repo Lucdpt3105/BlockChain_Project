@@ -1,7 +1,7 @@
 "use client";
 
 import { getApp, getApps, initializeApp } from "firebase/app";
-import { getAuth, FacebookAuthProvider, signInWithPopup, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, verifyPasswordResetCode, confirmPasswordReset, signOut, linkWithPopup, EmailAuthProvider, linkWithCredential, reauthenticateWithCredential, updatePassword, updateProfile } from "firebase/auth";
+import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, verifyPasswordResetCode, confirmPasswordReset, signOut, EmailAuthProvider, linkWithCredential, reauthenticateWithCredential, updatePassword, updateProfile } from "firebase/auth";
 
 export function firebaseAuth() {
   const config = {
@@ -21,12 +21,6 @@ export async function registerWithEmail(email, password, username) {
   return credential.user;
 }
 export async function loginWithEmail(email, password) { return (await signInWithEmailAndPassword(firebaseAuth(), email, password)).user; }
-export async function loginWithFacebook() { return (await signInWithPopup(firebaseAuth(), new FacebookAuthProvider())).user; }
-export async function linkFacebook() {
-  const user = firebaseAuth().currentUser;
-  if (!user) throw new Error("Hãy xác minh danh tính Firebase trước khi liên kết Facebook.");
-  return (await linkWithPopup(user, new FacebookAuthProvider())).user;
-}
 export async function linkEmail(email, password) {
   const user = firebaseAuth().currentUser;
   if (!user) throw new Error("Hãy xác minh danh tính Firebase trước khi liên kết email.");
@@ -58,13 +52,10 @@ export async function signOutFirebase() { await signOut(firebaseAuth()); }
 export function firebaseError(error) {
   const messages = {
     "auth/email-already-in-use": "Email này đã được dùng. Hãy đăng nhập tài khoản hiện có rồi liên kết trong hồ sơ.",
-    "auth/account-exists-with-different-credential": "Email này đã đăng ký bằng phương thức khác. Hãy đăng nhập phương thức đó rồi liên kết Facebook trong hồ sơ.",
+    "auth/account-exists-with-different-credential": "Email này đã đăng ký bằng phương thức khác.",
     "auth/credential-already-in-use": "Danh tính này đã thuộc tài khoản khác.",
     "auth/invalid-credential": "Email hoặc mật khẩu không đúng.",
     "auth/wrong-password": "Email hoặc mật khẩu không đúng.",
-    "auth/popup-closed-by-user": "Bạn đã đóng cửa sổ đăng nhập.",
-    "auth/cancelled-popup-request": "Yêu cầu đăng nhập đã bị hủy.",
-    "auth/popup-blocked": "Trình duyệt đã chặn cửa sổ Facebook. Hãy cho phép popup rồi thử lại.",
     "auth/unauthorized-domain": "Tên miền này chưa được cho phép trong Firebase Console.",
     "auth/operation-not-allowed": "Phương thức đăng nhập chưa được bật trong Firebase Console.",
     "auth/too-many-requests": "Bạn thử quá nhiều lần. Hãy chờ một lúc rồi thử lại.",

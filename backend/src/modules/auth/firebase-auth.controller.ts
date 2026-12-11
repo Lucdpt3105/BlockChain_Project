@@ -12,11 +12,10 @@ async function identity(idToken: string) {
   const decoded = await auth.verifyIdToken(idToken, true);
   const firebaseUser = await auth.getUser(decoded.uid);
   const password = decoded.firebase.sign_in_provider === "password";
-  const facebook = decoded.firebase.sign_in_provider === "facebook.com" || firebaseUser.providerData.some(p => p.providerId === "facebook.com");
-  if (!password && !facebook) throw new Error("Phương thức Firebase chưa được hỗ trợ.");
+  if (!password) throw new Error("Phương thức Firebase chưa được hỗ trợ.");
   const email = firebaseUser.email?.toLowerCase() || null;
   const verified = Boolean(firebaseUser.emailVerified);
-  return { uid: decoded.uid, email, verified, password, facebook, name: firebaseUser.displayName };
+  return { uid: decoded.uid, email, verified, password, name: firebaseUser.displayName };
 }
 
 export class FirebaseAuthController {
@@ -30,16 +29,16 @@ export class FirebaseAuthController {
         if (parsed.data.intent !== "register") { res.status(404).json({ error: "Tài khoản chưa đăng ký. Hãy xác nhận tạo tài khoản.", requiresRegistration: true }); return; }
         if (id.email && await prisma.user.findUnique({ where: { email: id.email } })) { res.status(409).json({ error: "Email đã thuộc tài khoản KRYPT khác. Hãy đăng nhập tài khoản đó và liên kết trong hồ sơ.", code: "EMAIL_COLLISION" }); return; }
         if (id.password && !id.verified) { res.status(403).json({ error: "Hãy xác thực email qua Firebase trước khi tạo tài khoản KRYPT." }); return; }
-        user = await prisma.user.create({ data: { firebaseUid: id.uid, email: id.email, emailVerifiedAt: id.verified ? new Date() : null, firebaseEmailEnabled: id.password, facebookLinkedAt: id.facebook ? new Date() : null, username: parsed.data.username || id.name || "Thành viên KRYPT" } });
+        user = await prisma.user.create({ data: { firebaseUid: id.uid, email: id.email, emailVerifiedAt: id.verified ? new Date() : null, firebaseEmailEnabled: true, username: parsed.data.username || id.name || "Thành viên KRYPT" } });
       } else {
         if (user.accountStatus !== "ACTIVE") { res.status(403).json({ error: "Tài khoản đã bị khóa." }); return; }
         if (id.password && !id.verified) { res.status(403).json({ error: "Hãy xác thực email trước khi đăng nhập." }); return; }
         if (id.email && user.email && id.email !== user.email) { res.status(409).json({ error: "Email Firebase không khớp hồ sơ KRYPT. Hãy liên hệ quản trị viên." }); return; }
-        user = await prisma.user.update({ where: { id: user.id }, data: { email: user.email || id.email, emailVerifiedAt: id.verified ? user.emailVerifiedAt || new Date() : user.emailVerifiedAt, firebaseEmailEnabled: id.password || user.firebaseEmailEnabled, facebookLinkedAt: id.facebook ? user.facebookLinkedAt || new Date() : user.facebookLinkedAt } });
+        user = await prisma.user.update({ where: { id: user.id }, data: { email: user.email || id.email, emailVerifiedAt: id.verified ? user.emailVerifiedAt || new Date() : user.emailVerifiedAt, firebaseEmailEnabled: true } });
       }
       res.json(await issueSession(user));
     } catch (error: any) {
-      res.status(error.code === "P2002" ? 409 : error.code?.startsWith("auth/") ? 401 : 503).json({ error: error.code === "P2002" ? "Danh tính đã thuộc tài khoản khác." : error.code?.startsWith("auth/") ? "Phiên Firebase không hợp lệ hoặc đã hết hạn." : "Không thể xác thực Firebase lúc này." });
+      res.status(error.message === "Phương thức Firebase chưa được hỗ trợ." ? 403 : error.code === "P2002" ? 409 : error.code?.startsWith("auth/") ? 401 : 503).json({ error: error.message === "Phương thức Firebase chưa được hỗ trợ." ? error.message : error.code === "P2002" ? "Danh tính đã thuộc tài khoản khác." : error.code?.startsWith("auth/") ? "Phiên Firebase không hợp lệ hoặc đã hết hạn." : "Không thể xác thực Firebase lúc này." });
     }
   }
 
@@ -59,8 +58,8 @@ export class FirebaseAuthController {
       }
       if (user.email && id.email && user.email !== id.email) { res.status(409).json({ error: "Email Firebase khác email của hồ sơ hiện tại." }); return; }
       if (id.password && !id.verified) { res.status(403).json({ error: "Hãy xác thực email trước khi liên kết." }); return; }
-      const linked = await prisma.user.update({ where: { id: user.id }, data: { firebaseUid: id.uid, email: user.email || id.email, emailVerifiedAt: id.verified ? new Date() : user.emailVerifiedAt, firebaseEmailEnabled: id.password || user.firebaseEmailEnabled, facebookLinkedAt: id.facebook ? new Date() : user.facebookLinkedAt, passwordHash: null } });
+      const linked = await prisma.user.update({ where: { id: user.id }, data: { firebaseUid: id.uid, email: user.email || id.email, emailVerifiedAt: id.verified ? new Date() : user.emailVerifiedAt, firebaseEmailEnabled: true, passwordHash: null } });
       res.json({ success: true, user: publicUser(linked) });
-    } catch (error: any) { res.status(error.code === "P2002" ? 409 : 503).json({ error: error.code === "P2002" ? "Danh tính đã thuộc tài khoản khác." : "Không thể liên kết Firebase lúc này." }); }
+    } catch (error: any) { res.status(error.message === "Phương thức Firebase chưa được hỗ trợ." ? 403 : error.code === "P2002" ? 409 : 503).json({ error: error.message === "Phương thức Firebase chưa được hỗ trợ." ? error.message : error.code === "P2002" ? "Danh tính đã thuộc tài khoản khác." : "Không thể liên kết Firebase lúc này." }); }
   }
 }
