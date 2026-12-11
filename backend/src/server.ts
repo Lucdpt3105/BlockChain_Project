@@ -11,6 +11,7 @@ import assistantRoutes from "./modules/assistant/assistant.routes";
 import collectionsRoutes from "./modules/collections/collections.routes";
 import { NextFunction } from "express";
 import rateLimit from "express-rate-limit";
+import { startBlockchainListener } from "./listeners/blockchainListener";
 
 dotenv.config();
 
@@ -60,9 +61,7 @@ app.listen(PORT, () => {
   console.log(`🚀 [Backend API] Server running on http://localhost:${PORT}`);
   console.log(`🖼️ [Uploads] Serving processed images at http://localhost:${PORT}/uploads`);
   console.log(`=======================================================`);
-
-  // Reconciliation on gallery refresh and explicit receipt sync replaces the old
-  // fire-and-forget listener; it also catches sales missed during downtime.
+  startBlockchainListener();
 });
 
 export default app;
