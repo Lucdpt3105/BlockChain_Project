@@ -10,6 +10,13 @@ export async function getApiData(path) {
   }
 }
 
+export async function getApiResult(path) {
+  try {
+    const response = await fetch(`${backendOrigin}/api${path}`, { cache: "no-store" });
+    return { status: response.status, data: await response.json().catch(() => null) };
+  } catch { return { status: 0, data: null }; }
+}
+
 export function getArtworkImage(uri) {
   if (!uri) return null;
   if (uri.startsWith("/")) return `${(process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "")}${uri}`;
