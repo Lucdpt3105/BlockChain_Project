@@ -28,35 +28,25 @@ export async function processArtworkImage(
   const outputFilename = `thumb-${path.parse(baseFilename).name}.webp`;
   const outputPath = path.join(thumbnailDir, outputFilename);
 
-  // Tạo watermark SVG overlay
+  // Resize first so the watermark never exceeds a small source image.
+  const resized = await sharp(inputFilePath)
+    .rotate()
+    .resize({ width: 800, withoutEnlargement: true, fit: "inside" })
+    .toBuffer({ resolveWithObject: true });
+  const watermarkWidth = Math.min(400, resized.info.width);
+  const watermarkHeight = Math.min(80, resized.info.height);
+  const fontSize = Math.max(6, Math.min(22, Math.floor(watermarkWidth / 10)));
   const watermarkSvg = Buffer.from(`
-    <svg width="400" height="80">
-      <style>
-        .title { fill: rgba(255, 255, 255, 0.45); font-size: 22px; font-family: sans-serif; font-weight: bold; }
-      </style>
-      <text x="50%" y="50%" text-anchor="middle" class="title">ART MARKETPLACE • PREVIEW</text>
+    <svg xmlns="http://www.w3.org/2000/svg" width="${watermarkWidth}" height="${watermarkHeight}">
+      <text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle"
+        fill="rgba(255, 255, 255, 0.55)" font-size="${fontSize}"
+        font-family="sans-serif" font-weight="bold">KRYPT PREVIEW</text>
     </svg>
   `);
-
-  // Xử lý nén và resize
-  const image = sharp(inputFilePath);
-  const metadata = await image.metadata();
-
-  const pipeline = image
-    .resize({
-      width: 800,
-      withoutEnlargement: true,
-      fit: "inside",
-    })
-    .composite([
-      {
-        input: watermarkSvg,
-        gravity: "southeast",
-      },
-    ])
-    .webp({ quality: 80 });
-
-  const info = await pipeline.toFile(outputPath);
+  const info = await sharp(resized.data)
+    .composite([{ input: watermarkSvg, gravity: "southeast" }])
+    .webp({ quality: 80 })
+    .toFile(outputPath);
 
   return {
     thumbnailPath: outputPath,

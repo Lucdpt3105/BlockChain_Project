@@ -28,6 +28,7 @@ export class ArtworksController {
     req: AuthenticatedRequest,
     res: Response
   ): Promise<void> {
+    let phase: "image" | "storage" | "database" = "image";
     try {
       if (!req.file) {
         res.status(400).json({ error: "Vui lòng chọn file tranh/ảnh để tải lên." });
@@ -62,6 +63,7 @@ export class ArtworksController {
       );
 
       // 2. Tải ảnh gốc lên IPFS
+      phase = "storage";
       const originalIpfsCid = await uploadFileToIPFS(
         req.file.path,
         req.file.originalname
@@ -94,6 +96,7 @@ export class ArtworksController {
       const metadataUri = metadataIpfsCid;
 
       // 5. Lưu bản ghi vào PostgreSQL
+      phase = "database";
       const artwork = await prisma.artwork.create({
         data: {
           title,
@@ -125,10 +128,13 @@ export class ArtworksController {
         thumbnailUrl: processed.thumbnailUrl,
       });
     } catch (error: any) {
-      console.error("[Upload] Error in uploadAndPrepareMint:", error);
-      res.status(500).json({
-        error: "Lỗi trong quá trình xử lý ảnh hoặc tải lên IPFS.",
-      });
+      console.error(`[Upload] Failed during ${phase}:`, error);
+      const messages = {
+        image: "Không xử lý được ảnh. Hãy chọn ảnh JPG, PNG, WEBP hoặc GIF hợp lệ.",
+        storage: "Không lưu được ảnh hoặc metadata. Hãy kiểm tra cấu hình lưu trữ rồi thử lại.",
+        database: "Ảnh đã xử lý nhưng không lưu được tác phẩm vào cơ sở dữ liệu. Hãy thử lại.",
+      };
+      res.status(phase === "image" ? 422 : phase === "storage" ? 503 : 500).json({ error: messages[phase] });
     } finally {
       if (req.file) fs.promises.unlink(req.file.path).catch(() => undefined);
     }
