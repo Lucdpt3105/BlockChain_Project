@@ -5,6 +5,7 @@ import marketplace from "../contracts/ArtMarketplace.json";
 import { api } from "../utils/api";
 import { createLinkChallenge, linkWalletSignature, verifyWalletSignature } from "../../app/actions/auth";
 import { useAuth } from "./AuthContext";
+import { discoverMetaMask, getMetaMaskProvider } from "../utils/metamaskProvider";
 
 export const TransactionContext = React.createContext();
 const CHAIN_ID = artNft.chainId;
@@ -35,8 +36,9 @@ export const TransactionsProvider = ({ children }) => {
   const isCorrectNetwork = chainId === CHAIN_ID;
   const contractsReady = ethers.utils.isAddress(artNft.address) && ethers.utils.isAddress(marketplace.address);
   const getProvider = useCallback(() => {
-    if (!window.ethereum) throw new Error("Hãy cài MetaMask để kết nối ví.");
-    return new ethers.providers.Web3Provider(window.ethereum, "any");
+    const injected = getMetaMaskProvider();
+    if (!injected) throw new Error("Không tìm thấy MetaMask. Hãy mở khóa MetaMask hoặc kiểm tra tiện ích trong trình duyệt.");
+    return new ethers.providers.Web3Provider(injected, "any");
   }, []);
   const getContracts = useCallback(() => {
     const signer = getProvider().getSigner(accountRef.current);
@@ -53,12 +55,23 @@ export const TransactionsProvider = ({ children }) => {
   const ensureAuthorizedAccount = useCallback(async (provider) => {
     let accounts;
     try { accounts = await provider.send("eth_requestAccounts", []); }
-    catch (error) { throw new Error(errorMessage(error)); }
+    catch (error) { throw new Error(`Không thể cấp quyền kết nối ví. ${errorMessage(error)}`); }
     const active = accounts[0]?.toLowerCase() || "";
     if (!active) throw new Error("Chưa có tài khoản ví được kết nối.");
+    const granted = await provider.send("eth_accounts", []);
+    if (!granted.some(account => account.toLowerCase() === active)) throw new Error("Tài khoản MetaMask được chọn chưa được cấp quyền cho trang này. Hãy kết nối lại trang trong MetaMask.");
     accountRef.current = active;
     setCurrentAccount(active);
     return active;
+  }, []);
+  const signAuthMessage = useCallback(async (provider, address, message) => {
+    const granted = await provider.send("eth_accounts", []);
+    if (!granted.some(account => account.toLowerCase() === address)) throw new Error("MetaMask đã đổi tài khoản hoặc thu hồi quyền. Hãy kết nối lại ví.");
+    try {
+      const signature = await provider.send("personal_sign", [ethers.utils.hexlify(ethers.utils.toUtf8Bytes(message)), ethers.utils.getAddress(address)]);
+      if (ethers.utils.verifyMessage(message, signature).toLowerCase() !== address) throw new Error("Chữ ký không khớp tài khoản đã cấp quyền.");
+      return signature;
+    } catch (error) { throw new Error(`Không ký được thông điệp bằng MetaMask. ${errorMessage(error)}`); }
   }, []);
   const authenticate = useCallback(async () => {
     if (!user) throw new Error("Hãy đăng nhập trước khi giao dịch NFT.");
@@ -106,15 +119,13 @@ export const TransactionsProvider = ({ children }) => {
   const connectWallet = useCallback(async () => {
     try {
       const provider = getProvider();
-      const accounts = await provider.send("eth_requestAccounts", []);
-      accountRef.current = accounts[0]?.toLowerCase() || "";
-      setCurrentAccount(accountRef.current);
+      const address = await ensureAuthorizedAccount(provider);
       setChainId((await provider.getNetwork()).chainId);
-      if (user?.walletAddress && accountRef.current !== user.walletAddress.toLowerCase()) throw new Error("Ví đang chọn không khớp ví đã liên kết với tài khoản KRYPT.");
+      if (user?.walletAddress && address !== user.walletAddress.toLowerCase()) throw new Error("Ví đang chọn không khớp ví đã liên kết với tài khoản KRYPT.");
       setNotice("Đã kết nối MetaMask.");
       return accountRef.current;
     } catch (e) { setError(errorMessage(e)); }
-  }, [getProvider, user]);
+  }, [getProvider, ensureAuthorizedAccount, user]);
   const signInWithWallet = useCallback(async (intent, username) => {
     const provider = getProvider();
     const address = await ensureAuthorizedAccount(provider);
@@ -123,16 +134,14 @@ export const TransactionsProvider = ({ children }) => {
     if (network.chainId !== CHAIN_ID) throw new Error("Hãy chuyển đúng mạng trước khi tiếp tục.");
     const { nonce } = await api("/auth/nonce");
     const message = messageFor(address, nonce);
-    let signature;
-    try { signature = await provider.getSigner(address).signMessage(message); }
-    catch (error) { throw new Error(errorMessage(error)); }
+    const signature = await signAuthMessage(provider, address, message);
     const result = await verifyWalletSignature({ message, signature, intent, username });
     if (!result.success) throw new Error(result.error || "Không thể xác thực ví.");
     if (accountRef.current !== address) throw new Error("Ví đã thay đổi. Hãy thử lại.");
     acceptSession(result);
     setNotice(intent === "register" ? "Đã tạo tài khoản." : "Đã đăng nhập.");
     return result.user;
-  }, [acceptSession, ensureAuthorizedAccount, getProvider]);
+  }, [acceptSession, ensureAuthorizedAccount, getProvider, signAuthMessage]);
   const linkWallet = useCallback(async () => {
     if (!user) throw new Error("Hãy đăng nhập trước khi liên kết ví.");
     if (user.walletAddress) throw new Error("Tài khoản đã liên kết ví.");
@@ -144,21 +153,21 @@ export const TransactionsProvider = ({ children }) => {
     const challenge = await createLinkChallenge();
     if (!challenge.success) throw new Error(challenge.error);
     const message = messageFor(address, challenge.nonce);
-    let signature;
-    try { signature = await provider.getSigner(address).signMessage(message); }
-    catch (error) { throw new Error(errorMessage(error)); }
+    const signature = await signAuthMessage(provider, address, message);
     if (accountRef.current !== address) throw new Error("Ví đã thay đổi. Hãy thử lại.");
     const result = await linkWalletSignature({ message, signature });
     if (!result.success) throw new Error(result.error);
     acceptSession(result);
     return result.user;
-  }, [user, acceptSession, ensureAuthorizedAccount, getProvider]);
+  }, [user, acceptSession, ensureAuthorizedAccount, getProvider, signAuthMessage]);
   const switchToLocalNetwork = useCallback(async () => {
     try {
-      await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: ethers.utils.hexValue(CHAIN_ID) }] });
+      const injected = getMetaMaskProvider();
+      if (!injected) throw new Error("Không tìm thấy MetaMask.");
+      await injected.request({ method: "wallet_switchEthereumChain", params: [{ chainId: ethers.utils.hexValue(CHAIN_ID) }] });
     } catch (e) {
       if (e.code === 4902 && CHAIN_ID === 31337) {
-        try { await window.ethereum.request({ method: "wallet_addEthereumChain", params: [{ chainId: "0x7a69", chainName: "Hardhat Local", rpcUrls: ["http://127.0.0.1:8545"], nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 } }] }); }
+        try { await getMetaMaskProvider().request({ method: "wallet_addEthereumChain", params: [{ chainId: "0x7a69", chainName: "Hardhat Local", rpcUrls: ["http://127.0.0.1:8545"], nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 } }] }); }
         catch (addError) { setError(errorMessage(addError)); }
       } else setError(errorMessage(e));
     }
@@ -198,14 +207,17 @@ export const TransactionsProvider = ({ children }) => {
   }, [getAccessToken, setUser]);
   useEffect(() => {
     refreshArtworks();
-    if (!window.ethereum) return undefined;
+    const stopDiscovery = discoverMetaMask();
+    const injected = getMetaMaskProvider();
+    if (!injected) return stopDiscovery;
     const accountsChanged = accounts => { accountRef.current = accounts[0]?.toLowerCase() || ""; setCurrentAccount(accountRef.current); setNotice(""); };
     const chainChanged = value => { setChainId(Number(value)); };
-    getProvider().send("eth_accounts", []).then(accountsChanged).catch(e => setError(errorMessage(e)));
-    getProvider().getNetwork().then(network => setChainId(network.chainId)).catch(e => setError(errorMessage(e)));
-    window.ethereum.on("accountsChanged", accountsChanged);
-    window.ethereum.on("chainChanged", chainChanged);
-    return () => { window.ethereum.removeListener("accountsChanged", accountsChanged); window.ethereum.removeListener("chainChanged", chainChanged); };
+    const provider = new ethers.providers.Web3Provider(injected, "any");
+    provider.send("eth_accounts", []).then(accountsChanged).catch(e => setError(errorMessage(e)));
+    provider.getNetwork().then(network => setChainId(network.chainId)).catch(e => setError(errorMessage(e)));
+    injected.on?.("accountsChanged", accountsChanged);
+    injected.on?.("chainChanged", chainChanged);
+    return () => { stopDiscovery(); injected.removeListener?.("accountsChanged", accountsChanged); injected.removeListener?.("chainChanged", chainChanged); };
   }, [getProvider, refreshArtworks]);
   const value = useMemo(() => ({ artworks, currentAccount, user, authStatus: status, chainId, contractsReady, isCorrectNetwork, isLoading, isRefreshing, notice, error, connectWallet, signInWithWallet, linkWallet, switchToLocalNetwork, refreshArtworks, mintArtwork, retrySync, updateProfile,
     listArtwork: (id, price) => marketTransaction(id, "list", price), buyArtwork: (id, price) => marketTransaction(id, "buy", price), cancelListing: id => marketTransaction(id, "cancel"),

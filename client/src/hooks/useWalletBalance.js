@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ethers } from "ethers";
+import { getMetaMaskProvider } from "../utils/metamaskProvider";
 
 const formatEthBalance = (weiValue) => {
   const full = ethers.utils.formatEther(weiValue);
@@ -12,12 +13,13 @@ export const useWalletBalance = (account, chainId, refreshTrigger) => {
   const [balance, setBalance] = useState("");
 
   const fetchBalance = useCallback(async () => {
-    if (!account || !window.ethereum) {
+    const injected = getMetaMaskProvider();
+    if (!account || !injected) {
       setBalance("");
       return;
     }
     try {
-      const provider = new ethers.providers.Web3Provider(window.ethereum, "any");
+      const provider = new ethers.providers.Web3Provider(injected, "any");
       const raw = await provider.getBalance(account);
       setBalance(formatEthBalance(raw));
     } catch {
