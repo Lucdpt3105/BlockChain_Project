@@ -10,7 +10,8 @@
     "test:integration": "node scripts/integration.cjs",
     "start": "node dist/server.js",
     "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev"
+    "prisma:migrate": "prisma migrate dev",
+    "seed:local": "node scripts/seed-local.cjs"
   },
   "keywords": [
     "nft",
@@ -21,6 +22,7 @@
   ],
   "author": "",
   "license": "ISC",
+  "prisma": { "seed": "tsx prisma/seed.ts" },
   "dependencies": {
     "@pinata/sdk": "^2.1.0",
     "@prisma/client": "^5.14.0",
