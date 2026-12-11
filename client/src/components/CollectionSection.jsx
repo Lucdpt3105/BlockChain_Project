@@ -11,6 +11,7 @@ export const CollectionSection = ({
   currentAccount,
   user,
   canTransact,
+  contractsReady,
   isLoading,
   isRefreshing,
   onRefresh,
@@ -65,7 +66,7 @@ export const CollectionSection = ({
             key={artwork.tokenId}
             artwork={artwork}
             account={currentAccount}
-            disabled={isLoading}
+            disabled={isLoading || !contractsReady}
             accessLabel={canTransact ? "" : accessLabel}
             onNeedAccess={onNeedAccess}
             onBuy={onBuy}

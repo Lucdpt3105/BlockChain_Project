@@ -90,8 +90,6 @@ const App = () => {
             user={user}
             balance={balance}
             onOpenCreate={openCreate}
-            onNeedAccess={needAccess}
-            accessLabel={!user ? "Đăng nhập để mua" : !user.walletAddress ? "Liên kết ví để mua" : "Kết nối ví để mua"}
             onExplore={() => goTo("market")}
           />
 
@@ -130,6 +128,7 @@ const App = () => {
             currentAccount={canTransact ? currentAccount : ""}
             user={user}
             canTransact={canTransact}
+            contractsReady={contractsReady}
             isLoading={isLoading}
             isRefreshing={isRefreshing}
             onRefresh={refreshArtworks}
@@ -138,6 +137,8 @@ const App = () => {
             onList={listArtwork}
             onConnect={connectWallet}
             onOpenCreate={openCreate}
+            onNeedAccess={needAccess}
+            accessLabel={!contractsReady ? "Chưa sẵn sàng" : !user ? "Đăng nhập để mua" : !user.walletAddress ? "Liên kết ví để mua" : !currentAccount || currentAccount.toLowerCase() !== user.walletAddress.toLowerCase() ? "Kết nối ví để mua" : !isCorrectNetwork ? "Chuyển mạng để mua" : "Mua NFT"}
           />
         </main>
       </div>
