@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useAuth } from "./context/AuthContext";
 import {
   CollectionSection,
   AssistantChat,
@@ -13,6 +15,8 @@ import {
 import { useMarketplace, useWalletBalance } from "./hooks";
 
 const App = () => {
+  const router = useRouter();
+  const { user } = useAuth();
   const {
     artworks,
     buyArtwork,
@@ -43,9 +47,14 @@ const App = () => {
   );
   const listings = artworks.filter((artwork) => artwork.active);
   const visible = tab === "market" ? listings : mine;
-  const canTransact = currentAccount && isCorrectNetwork && contractsReady;
+  const canTransact = Boolean(user?.walletAddress && currentAccount?.toLowerCase() === user.walletAddress.toLowerCase() && isCorrectNetwork && contractsReady);
 
-  const openCreate = () => setShowCreate(true);
+  const openCreate = () => {
+    if (!user) { router.push("/login?next=%2Fcreate"); return; }
+    if (!user.walletAddress) { router.push("/profile/wallet?next=%2Fcreate"); return; }
+    if (!currentAccount || currentAccount.toLowerCase() !== user.walletAddress.toLowerCase()) { connectWallet(); return; }
+    setShowCreate(true);
+  };
   const goTo = (next) => {
     setTab(next);
     document.getElementById("collection")?.scrollIntoView({
@@ -61,6 +70,7 @@ const App = () => {
         <Navbar
           currentAccount={currentAccount}
           balance={balance}
+          isCorrectNetwork={isCorrectNetwork}
           onConnect={connectWallet}
           onNavigate={goTo}
         />
@@ -68,6 +78,7 @@ const App = () => {
         <main className="content-width">
           <Hero
             currentAccount={currentAccount}
+            user={user}
             balance={balance}
             onOpenCreate={openCreate}
             onExplore={() => goTo("market")}
