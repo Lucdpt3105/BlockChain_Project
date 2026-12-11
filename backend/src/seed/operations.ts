@@ -115,9 +115,11 @@ export async function listArtwork(context: SeedContext, artwork: Artwork, index:
   const owner = context.users[ownerIndex].walletAddress!;
   const tokenId = artwork.tokenId!;
   const price = priceFor(context.run.id, index, final ? 5 : 0);
-  await approveIfNeeded(context, artwork, index, ownerIndex);
+  const operationKey = `${index}:${final ? "relist" : "list"}`;
+  const completed = await prisma.seedOperation.findUnique({ where: { seedRunId_operationKey: { seedRunId: context.run.id, operationKey } } });
+  if (!completed) await approveIfNeeded(context, artwork, index, ownerIndex);
   await recordOperation(context, artwork, {
-    key: `${index}:${final ? "relist" : "list"}`, kind: "LIST", contract: context.market, eventName: "ItemListed",
+    key: operationKey, kind: "LIST", contract: context.market, eventName: "ItemListed",
     matches: event => tokenMatches(event, tokenId) && event.args.nftAddress.toLowerCase() === String(context.nft.target).toLowerCase() && event.args.seller.toLowerCase() === owner && event.args.price === price,
     send: () => (context.market.connect(context.signers[ownerIndex]) as ethers.Contract).listItem(context.nft.target, tokenId, price),
   });
