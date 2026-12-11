@@ -293,18 +293,34 @@ export class ArtworksController {
       const operationHashes = new Set(artwork.seedOperations.map(item => item.txHash));
       const saleHashes = new Set(artwork.transactions.map(item => item.txHash));
       const transferHistory: { kind: string; txHash: string; blockNumber: number; price: null; fromAddress: string | null; toAddress: string; createdAt: Date }[] = [];
+      const marketplaceHistory: { kind: string; txHash: string; blockNumber: number; price: string | null; fromAddress: string | null; toAddress: string | null; createdAt: Date }[] = [];
       if (artwork.tokenId) {
         try {
           const nft = getArtNFTContract();
+          const market = getArtMarketplaceContract();
           const latest = await provider.getBlockNumber();
           const firstBlock = artwork.seedOperations.length ? Math.max(...artwork.seedOperations.map(item => item.blockNumber)) + 1 : Number(process.env.DEPLOYMENT_BLOCK || 0);
           for (let start = firstBlock; start <= latest; start += 2000) {
-            const logs = await nft.queryFilter(nft.filters.Transfer(null, null, artwork.tokenId), start, Math.min(start + 1999, latest));
+            const end = Math.min(start + 1999, latest);
+            const logs = await nft.queryFilter(nft.filters.Transfer(null, null, artwork.tokenId), start, end);
             for (const log of logs) {
               if (!(log instanceof ethers.EventLog) || operationHashes.has(log.transactionHash) || saleHashes.has(log.transactionHash)) continue;
               const block = await provider.getBlock(log.blockNumber);
               transferHistory.push({ kind: log.args.from === ethers.ZeroAddress ? "MINT" : "TRANSFER", txHash: log.transactionHash, blockNumber: log.blockNumber,
                 price: null, fromAddress: log.args.from === ethers.ZeroAddress ? null : log.args.from.toLowerCase(), toAddress: log.args.to.toLowerCase(), createdAt: new Date(Number(block?.timestamp || 0) * 1000) });
+            }
+            const marketLogs: ethers.Log[][] = await Promise.all([
+              market.queryFilter(market.filters.ItemListed(null, nft.target, artwork.tokenId), start, end),
+              market.queryFilter(market.filters.ItemCanceled(null, nft.target, artwork.tokenId), start, end),
+              market.queryFilter(market.filters.ListingPriceUpdated(null, nft.target, artwork.tokenId), start, end),
+              market.queryFilter(market.filters.ItemSold(null, null, nft.target), start, end),
+            ]);
+            for (const [index, entries] of marketLogs.entries()) for (const log of entries) {
+              if (!(log instanceof ethers.EventLog) || Number(log.args.tokenId) !== artwork.tokenId || operationHashes.has(log.transactionHash) || saleHashes.has(log.transactionHash)) continue;
+              const block = await provider.getBlock(log.blockNumber);
+              marketplaceHistory.push({ kind: ["LIST", "CANCEL", "PRICE_UPDATE", "BUY"][index], txHash: log.transactionHash, blockNumber: log.blockNumber,
+                price: log.args.price === undefined && log.args.newPrice === undefined ? null : ethers.formatEther(log.args.price ?? log.args.newPrice),
+                fromAddress: log.args.seller?.toLowerCase() || null, toAddress: log.args.buyer?.toLowerCase() || null, createdAt: new Date(Number(block?.timestamp || 0) * 1000) });
             }
           }
         } catch { /* Existing database history remains available if RPC is offline. */ }
@@ -313,6 +329,7 @@ export class ArtworksController {
         ...artwork.seedOperations.map(item => ({ kind: item.kind, txHash: item.txHash, blockNumber: item.blockNumber, price: item.price, fromAddress: item.fromAddress, toAddress: item.toAddress, createdAt: item.createdAt })),
         ...artwork.transactions.filter(item => !operationHashes.has(item.txHash)).map(item => ({ kind: "BUY", txHash: item.txHash, blockNumber: item.blockNumber, price: item.price, fromAddress: item.seller.walletAddress, toAddress: item.buyer.walletAddress, createdAt: item.createdAt })),
         ...transferHistory,
+        ...marketplaceHistory,
       ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
       res.status(200).json({ success: true, artwork: {
         ...artwork, attributes, history,
