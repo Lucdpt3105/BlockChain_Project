@@ -9,7 +9,15 @@ import { useAuth } from "./AuthContext";
 export const TransactionContext = React.createContext();
 const CHAIN_ID = artNft.chainId;
 const messageFor = (address, nonce) => `${window.location.host} wants you to sign in with your Ethereum account:\n${ethers.utils.getAddress(address)}\n\nXác thực tài khoản KRYPT bằng chữ ký ví.\n\nURI: ${window.location.origin}\nVersion: 1\nChain ID: ${CHAIN_ID}\nNonce: ${nonce}\nIssued At: ${new Date().toISOString()}`;
-const errorMessage = e => e?.code === 4001 || e?.code === "ACTION_REJECTED" ? "Bạn đã từ chối yêu cầu trong ví." : e?.reason || e?.data?.message || e?.message || "Không thể hoàn tất. Hãy thử lại.";
+const errorMessage = e => {
+  const code = e?.code ?? e?.error?.code ?? e?.data?.code;
+  if (code === 4001 || code === "ACTION_REJECTED") return "Bạn đã từ chối yêu cầu trong MetaMask.";
+  if (code === 4100) return "MetaMask chưa cấp quyền cho tài khoản này. Hãy mở ví và cho phép kết nối.";
+  if (code === -32002) return "MetaMask đang có yêu cầu chờ xử lý. Hãy mở ví để xác nhận hoặc hủy yêu cầu đó.";
+  if (code === 4900 || code === 4901) return "MetaMask chưa kết nối được mạng. Hãy kiểm tra ví và thử lại.";
+  if (/not been authorized|unauthorized/i.test(e?.message || "")) return "MetaMask chưa cấp quyền cho tài khoản hoặc thao tác này. Hãy mở ví, chọn đúng tài khoản rồi cho phép yêu cầu.";
+  return e?.reason || e?.data?.message || e?.message || "Không thể hoàn tất. Hãy thử lại.";
+};
 const PENDING_KEY = "artmarket.pendingSync";
 
 export const TransactionsProvider = ({ children }) => {
@@ -42,7 +50,9 @@ export const TransactionsProvider = ({ children }) => {
     } catch (e) { setError(errorMessage(e)); } finally { setIsRefreshing(false); }
   }, []);
   const ensureAuthorizedAccount = useCallback(async (provider) => {
-    const accounts = await provider.send("eth_requestAccounts", []);
+    let accounts;
+    try { accounts = await provider.send("eth_requestAccounts", []); }
+    catch (error) { throw new Error(errorMessage(error)); }
     const active = accounts[0]?.toLowerCase() || "";
     if (!active) throw new Error("Chưa có tài khoản ví được kết nối.");
     accountRef.current = active;
@@ -112,7 +122,9 @@ export const TransactionsProvider = ({ children }) => {
     if (network.chainId !== CHAIN_ID) throw new Error("Hãy chuyển đúng mạng trước khi tiếp tục.");
     const { nonce } = await api("/auth/nonce");
     const message = messageFor(address, nonce);
-    const signature = await provider.getSigner(address).signMessage(message);
+    let signature;
+    try { signature = await provider.getSigner(address).signMessage(message); }
+    catch (error) { throw new Error(errorMessage(error)); }
     const result = await verifyWalletSignature({ message, signature, intent, username });
     if (!result.success) throw new Error(result.error || "Không thể xác thực ví.");
     if (accountRef.current !== address) throw new Error("Ví đã thay đổi. Hãy thử lại.");
@@ -131,7 +143,9 @@ export const TransactionsProvider = ({ children }) => {
     const challenge = await createLinkChallenge();
     if (!challenge.success) throw new Error(challenge.error);
     const message = messageFor(address, challenge.nonce);
-    const signature = await provider.getSigner(address).signMessage(message);
+    let signature;
+    try { signature = await provider.getSigner(address).signMessage(message); }
+    catch (error) { throw new Error(errorMessage(error)); }
     if (accountRef.current !== address) throw new Error("Ví đã thay đổi. Hãy thử lại.");
     const result = await linkWalletSignature({ message, signature });
     if (!result.success) throw new Error(result.error);
