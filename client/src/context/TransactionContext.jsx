@@ -37,7 +37,7 @@ export const TransactionsProvider = ({ children }) => {
     setIsRefreshing(true);
     try {
       const data = await api("/artworks");
-      setArtworks(data.artworks.map(item => ({ ...item, owner: item.owner.walletAddress, seller: item.owner.walletAddress, active: item.status === "LISTED", metadataUri: item.metadataIpfsCid })));
+      setArtworks(data.artworks.map(item => ({ ...item, ownerId: item.owner.id, owner: item.owner.walletAddress, seller: item.owner.walletAddress, active: item.status === "LISTED", metadataUri: item.metadataIpfsCid })));
       setError("");
     } catch (e) { setError(errorMessage(e)); } finally { setIsRefreshing(false); }
   }, []);
@@ -100,6 +100,7 @@ export const TransactionsProvider = ({ children }) => {
       setCurrentAccount(accountRef.current);
       setChainId((await provider.getNetwork()).chainId);
       setNotice("Đã kết nối MetaMask.");
+      return accountRef.current;
     } catch (e) { setError(errorMessage(e)); }
   }, [getProvider]);
   const signInWithWallet = useCallback(async (intent, username) => {

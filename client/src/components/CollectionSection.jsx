@@ -9,6 +9,7 @@ export const CollectionSection = ({
   mine,
   visible,
   currentAccount,
+  user,
   canTransact,
   isLoading,
   isRefreshing,
@@ -18,6 +19,8 @@ export const CollectionSection = ({
   onList,
   onConnect,
   onOpenCreate,
+  onNeedAccess,
+  accessLabel,
 }) => (
   <section className="collection" id="collection" aria-labelledby="collection-title">
     <div className="collection-heading">
@@ -62,7 +65,9 @@ export const CollectionSection = ({
             key={artwork.tokenId}
             artwork={artwork}
             account={currentAccount}
-            disabled={!canTransact || isLoading}
+            disabled={isLoading}
+            accessLabel={canTransact ? "" : accessLabel}
+            onNeedAccess={onNeedAccess}
             onBuy={onBuy}
             onCancel={onCancel}
             onList={onList}
@@ -75,21 +80,21 @@ export const CollectionSection = ({
           <FiBox />
         </span>
         <h3>
-          {tab === "mine" && !currentAccount
+          {tab === "mine" && !user?.walletAddress
             ? "Bộ sưu tập bắt đầu từ ví của bạn."
             : "Chưa có tác phẩm ở đây."}
         </h3>
         <p>
-          {tab === "mine" && !currentAccount
+          {tab === "mine" && !user?.walletAddress
             ? "Kết nối ví để xem NFT đã sở hữu."
             : "Tác phẩm mới sẽ xuất hiện tại đây."}
         </p>
         <button
           type="button"
           className="button secondary"
-          onClick={tab === "mine" && !currentAccount ? onConnect : onOpenCreate}
+          onClick={onOpenCreate}
         >
-          {tab === "mine" && !currentAccount ? "Kết nối ví" : "Tạo NFT đầu tiên"}
+          {tab === "mine" && !user?.walletAddress ? "Bắt đầu tạo NFT" : "Tạo NFT đầu tiên"}
           <FiArrowUpRight />
         </button>
       </div>

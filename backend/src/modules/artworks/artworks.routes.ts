@@ -7,6 +7,7 @@ const router = Router();
 
 // Lấy danh sách tranh/ảnh cho trang chủ Marketplace (Công khai)
 router.get("/", ArtworksController.getArtworks);
+router.get("/mine", authMiddleware as any, ArtworksController.mine as any);
 
 // Chi tiết tác phẩm (Công khai)
 router.get("/:id", ArtworksController.getArtworkById);

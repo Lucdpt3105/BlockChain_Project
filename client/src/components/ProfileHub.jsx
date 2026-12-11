@@ -46,11 +46,11 @@ export default function ProfileHub({ mode }) {
     return () => { active = false; };
   }, [status, getAccessToken]);
   useEffect(() => {
-    if (mode !== "collections" || !user?.walletAddress) return;
+    if (mode !== "collections" || status !== "authenticated") return;
     let active = true;
-    api("/collections").then(data => { if (active) setCollections((data.collections || []).filter(item => item.owner?.walletAddress?.toLowerCase() === user.walletAddress.toLowerCase())); });
+    getAccessToken().then(token => api("/collections/mine", { token })).then(data => { if (active) setCollections(data.collections || []); }).catch(error => { if (active) setLoadError(error.message); });
     return () => { active = false; };
-  }, [mode, user?.walletAddress]);
+  }, [mode, status, getAccessToken]);
 
   async function act(task) {
     setBusy(true); setFeedback("");

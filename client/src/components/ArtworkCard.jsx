@@ -16,6 +16,8 @@ export const ArtworkCard = ({
   onBuy,
   onCancel,
   onList,
+  onNeedAccess,
+  accessLabel,
 }) => {
   const [price, setPrice] = useState(artwork.price ? String(artwork.price) : "0.1");
   const isOwner = account && artwork.owner.toLowerCase() === account.toLowerCase();
@@ -60,11 +62,11 @@ export const ArtworkCard = ({
         {artwork.active && !isSeller && (
           <button
             type="button"
-            disabled={disabled || !account}
-            onClick={() => onBuy(artwork.tokenId, artwork.price)}
+            disabled={disabled}
+            onClick={() => accessLabel ? onNeedAccess() : onBuy(artwork.tokenId, artwork.price)}
             className="button primary full"
           >
-            Mua NFT <FiArrowUpRight />
+            {accessLabel || "Mua NFT"} <FiArrowUpRight />
           </button>
         )}
 

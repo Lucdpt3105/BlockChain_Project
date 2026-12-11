@@ -10,6 +10,12 @@ import { getArtNFTContract, getArtMarketplaceContract } from "../../config/block
 import { verifiedReceipt, parsedEvents, reconcileArtwork } from "./chainSync";
 
 export class ArtworksController {
+  static async mine(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const artworks = await prisma.artwork.findMany({ where: { OR: [{ ownerId: req.user!.userId }, { artistId: req.user!.userId }] }, orderBy: { createdAt: "desc" }, include: { owner: { select: { id: true, walletAddress: true, username: true } }, artist: { select: { id: true, walletAddress: true, username: true } } } });
+      res.json({ success: true, count: artworks.length, artworks });
+    } catch { res.status(500).json({ error: "Không tải được NFT của bạn." }); }
+  }
   /**
    * Pipeline Xử lý Fullstack Ảnh & Đẩy IPFS:
    * 1. Nhận file ảnh gốc từ Multer
@@ -32,6 +38,7 @@ export class ArtworksController {
         res.status(401).json({ error: "Yêu cầu đăng nhập ví trước khi tạo tác phẩm." });
         return;
       }
+      if (!req.user.walletAddress) { res.status(403).json({ error: "Hãy liên kết MetaMask trước khi tạo NFT." }); return; }
 
       const { title, description, price } = req.body;
 
@@ -135,6 +142,7 @@ export class ArtworksController {
     res: Response
   ): Promise<void> {
     try {
+      if (!req.user?.walletAddress) { res.status(403).json({ error: "Hãy liên kết ví trước khi xác nhận NFT." }); return; }
       const { id } = req.params;
       const artwork = await prisma.artwork.findUnique({ where: { id } });
       if (!artwork || artwork.artistId !== req.user?.userId) { res.status(403).json({ error: "Không có quyền xác nhận tác phẩm." }); return; }
@@ -165,6 +173,7 @@ export class ArtworksController {
 
   static async syncTransaction(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
+      if (!req.user?.walletAddress) { res.status(403).json({ error: "Hãy liên kết ví trước khi đồng bộ giao dịch." }); return; }
       const artwork = await prisma.artwork.findUnique({ where: { id: req.params.id } });
       if (!artwork?.tokenId) throw new Error("Tác phẩm chưa được mint.");
       const market = getArtMarketplaceContract();

@@ -15,6 +15,12 @@ const updateCollectionSchema = createCollectionSchema.partial().refine(
 );
 
 export class CollectionsController {
+  static async mine(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const collections = await prisma.collection.findMany({ where: { ownerId: req.user!.userId }, orderBy: { createdAt: "desc" }, include: { _count: { select: { artworks: true } } } });
+      res.json({ success: true, count: collections.length, collections });
+    } catch { res.status(500).json({ error: "Không tải được bộ sưu tập." }); }
+  }
   static async addArtwork(req: AuthenticatedRequest, res: Response): Promise<void> {
     const artworkId = req.body?.artworkId;
     if (typeof artworkId !== "string" || !artworkId) { res.status(400).json({ error: "artworkId là bắt buộc." }); return; }
