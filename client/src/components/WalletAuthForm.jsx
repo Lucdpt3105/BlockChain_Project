@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { FaFacebookF } from "react-icons/fa";
 import { useAuth } from "../context/AuthContext";
 import { useMarketplace } from "../hooks";
 import { firebaseAuth, registerWithEmail, loginWithEmail, loginWithFacebook, firebaseError } from "../utils/firebaseAuth";
@@ -42,10 +43,12 @@ export default function WalletAuthForm({ mode }) {
   const [busy, setBusy] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
-  const { register, handleSubmit, getValues, formState: { errors } } = useForm({
+  const { register, handleSubmit, getValues, watch, formState: { errors } } = useForm({
     resolver: zodResolver(registerMode ? registerSchema : loginSchema),
     defaultValues: { username: "", email: "", password: "", confirmPassword: "", accepted: false, remember: false },
   });
+  const enteredPassword = watch("password") || "";
+  const strength = [enteredPassword.length >= 8, /[a-z]/i.test(enteredPassword), /\d/.test(enteredPassword), /[^\p{L}\p{N}]/u.test(enteredPassword)].filter(Boolean).length;
   useEffect(() => { setEmailError(""); setWalletError(""); setFacebookError(""); setPendingFacebook(null); setPendingWallet(false); }, [mode]);
 
   async function submit(values) {
@@ -99,7 +102,7 @@ export default function WalletAuthForm({ mode }) {
       {registerMode && <div><label htmlFor="auth-username">Tên hiển thị</label><input id="auth-username" placeholder="Tên của bạn" autoComplete="nickname" {...register("username")} aria-invalid={!!errors.username} />{errors.username && <p className="field-error" role="alert">{errors.username.message}</p>}</div>}
       <div><label htmlFor="auth-email">Địa chỉ email</label><input id="auth-email" type="email" placeholder="you@example.com" autoComplete="email" {...register("email")} aria-invalid={!!errors.email} />{errors.email && <p className="field-error" role="alert">{errors.email.message}</p>}</div>
       <div><label htmlFor="auth-password">Mật khẩu</label><div className="auth-password"><input id="auth-password" type={showPassword ? "text" : "password"} placeholder={registerMode ? "Tối thiểu 8 ký tự" : "Nhập mật khẩu"} autoComplete={registerMode ? "new-password" : "current-password"} {...register("password")} aria-invalid={!!errors.password} /><button type="button" onClick={() => setShowPassword(value => !value)}>{showPassword ? "Ẩn" : "Hiện"}</button></div>{errors.password && <p className="field-error" role="alert">{errors.password.message}</p>}</div>
-      {registerMode && <><div><label htmlFor="auth-confirm">Xác nhận mật khẩu</label><div className="auth-password"><input id="auth-confirm" type={showConfirm ? "text" : "password"} placeholder="Nhập lại mật khẩu" autoComplete="new-password" {...register("confirmPassword")} aria-invalid={!!errors.confirmPassword} /><button type="button" onClick={() => setShowConfirm(value => !value)}>{showConfirm ? "Ẩn" : "Hiện"}</button></div>{errors.confirmPassword && <p className="field-error" role="alert">{errors.confirmPassword.message}</p>}</div><p className="auth-hint">Dùng ít nhất 8 ký tự, bao gồm chữ cái, chữ số và ký tự đặc biệt.</p><label className="auth-check"><input type="checkbox" {...register("accepted")} />Tôi đồng ý với Điều khoản sử dụng và Chính sách bảo mật.</label>{errors.accepted && <p className="field-error" role="alert">{errors.accepted.message}</p>}</>}
+      {registerMode && <><div><label htmlFor="auth-confirm">Xác nhận mật khẩu</label><div className="auth-password"><input id="auth-confirm" type={showConfirm ? "text" : "password"} placeholder="Nhập lại mật khẩu" autoComplete="new-password" {...register("confirmPassword")} aria-invalid={!!errors.confirmPassword} /><button type="button" onClick={() => setShowConfirm(value => !value)}>{showConfirm ? "Ẩn" : "Hiện"}</button></div>{errors.confirmPassword && <p className="field-error" role="alert">{errors.confirmPassword.message}</p>}</div><span className="sr-only" aria-live="polite">Độ mạnh mật khẩu: {strength} trên 4</span><p className="auth-hint">Dùng ít nhất 8 ký tự, bao gồm chữ cái, chữ số và ký tự đặc biệt.</p><label className="auth-check"><input type="checkbox" {...register("accepted")} />Tôi đồng ý với Điều khoản sử dụng và Chính sách bảo mật.</label>{errors.accepted && <p className="field-error" role="alert">{errors.accepted.message}</p>}</>}
       {!registerMode && <div className="auth-form-row"><label className="auth-check"><input type="checkbox" {...register("remember")} />Ghi nhớ tôi</label><Link href="/forgot-password">Quên mật khẩu?</Link></div>}
       {emailError && <p className="auth-error" role="alert">{emailError}</p>}
       <button className="auth-submit" type="submit" disabled={!!busy}>{busy === "email" ? "Đang xử lý…" : registerMode ? "Tạo tài khoản →" : "Đăng nhập →"}</button>
@@ -110,7 +113,7 @@ export default function WalletAuthForm({ mode }) {
     <button className="auth-wallet-button" type="button" onClick={() => useWallet()} disabled={!!busy}><MetaMaskMark />{registerMode ? "Tiếp tục với MetaMask" : "MetaMask"}</button>
     {pendingWallet && <button className="button secondary full" type="button" onClick={() => useWallet("register")} disabled={!!busy}>Xác nhận tạo tài khoản bằng ví</button>}
     {facebookError && <p className="auth-error" role="alert">{facebookError}</p>}
-    <button className="auth-wallet-button auth-facebook-button" type="button" onClick={() => useFacebook()} disabled={!!busy}><span className="auth-facebook-mark" aria-hidden="true">f</span>Tiếp tục với Facebook</button>
+    <button className="auth-wallet-button auth-facebook-button" type="button" onClick={() => useFacebook()} disabled={!!busy}><span className="auth-facebook-mark" aria-hidden="true"><FaFacebookF /></span>Tiếp tục với Facebook</button>
     {pendingFacebook && <button className="button secondary full" type="button" onClick={() => useFacebook(true)} disabled={!!busy}>Xác nhận tạo tài khoản bằng Facebook</button>}
     <p className="auth-switch">{registerMode ? "Đã có tài khoản?" : "Chưa có tài khoản?"} <Link href={registerMode ? "/login" : "/register"}>{registerMode ? "Đăng nhập" : "Đăng ký ngay"}</Link></p>
   </AuthShell>;

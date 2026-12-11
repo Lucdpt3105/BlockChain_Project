@@ -15,6 +15,7 @@ const errorMessage = e => {
   if (code === 4100) return "MetaMask chưa cấp quyền cho tài khoản này. Hãy mở ví và cho phép kết nối.";
   if (code === -32002) return "MetaMask đang có yêu cầu chờ xử lý. Hãy mở ví để xác nhận hoặc hủy yêu cầu đó.";
   if (code === 4900 || code === 4901) return "MetaMask chưa kết nối được mạng. Hãy kiểm tra ví và thử lại.";
+  if (/locked|unlock/i.test(e?.message || "")) return "MetaMask đang khóa. Hãy mở khóa ví rồi thử lại.";
   if (/not been authorized|unauthorized/i.test(e?.message || "")) return "MetaMask chưa cấp quyền cho tài khoản hoặc thao tác này. Hãy mở ví, chọn đúng tài khoản rồi cho phép yêu cầu.";
   return e?.reason || e?.data?.message || e?.message || "Không thể hoàn tất. Hãy thử lại.";
 };
