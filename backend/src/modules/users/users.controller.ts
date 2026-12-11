@@ -1,8 +1,24 @@
 import { Request, Response } from "express";
 import { AuthenticatedRequest } from "../../common/middlewares/auth.middleware";
 import { prisma } from "../../config/prisma";
+import { z } from "zod";
+import { publicUser } from "../auth/auth.service";
+
+const profileSchema = z.object({
+  username: z.string().trim().min(3).max(40).optional(),
+  bio: z.string().trim().max(250).nullable().optional(),
+  avatarUrl: z.union([z.string().url().max(1000), z.literal("")]).nullable().optional(),
+});
 
 export class UsersController {
+  static async me(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const user = await prisma.user.findUnique({ where: { id: req.user!.userId }, include: { _count: { select: { ownedArtworks: true, createdArtworks: true, collections: true } } } });
+      if (!user) { res.status(404).json({ error: "Không tìm thấy tài khoản." }); return; }
+      const { _count, ...record } = user;
+      res.json({ success: true, user: publicUser(record), counts: { owned: _count.ownedArtworks, created: _count.createdArtworks, collections: _count.collections } });
+    } catch { res.status(500).json({ error: "Không tải được hồ sơ." }); }
+  }
   static async listUsers(_req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const users = await prisma.user.findMany({
@@ -40,7 +56,7 @@ export class UsersController {
         return;
       }
 
-      res.status(200).json({ success: true, user });
+      res.status(200).json({ success: true, user: publicUser(user) });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
@@ -59,18 +75,20 @@ export class UsersController {
         return;
       }
 
-      const { username, bio, avatarUrl } = req.body;
+      const parsed = profileSchema.safeParse(req.body);
+      if (!parsed.success) { res.status(400).json({ error: "Thông tin hồ sơ không hợp lệ." }); return; }
+      const { username, bio, avatarUrl } = parsed.data;
 
       const updated = await prisma.user.update({
         where: { id: req.user.userId },
         data: {
-          username: username || undefined,
-          bio: bio || undefined,
-          avatarUrl: avatarUrl || undefined,
+          username,
+          bio,
+          avatarUrl: avatarUrl === undefined ? undefined : avatarUrl || null,
         },
       });
 
-      res.status(200).json({ success: true, user: updated });
+      res.status(200).json({ success: true, user: publicUser(updated) });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
