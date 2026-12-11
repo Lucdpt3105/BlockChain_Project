@@ -46,6 +46,19 @@
 .nft-detail-info .market-purchase-action { margin-top: 20px; width: 100%; }
 .nft-detail-info .market-purchase-action .button, .nft-detail-info > .button { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; border-radius: 10px; font-size: 14px; font-weight: 600; }
 .nft-detail-info .market-purchase-note { margin-top: 20px; }
+.nft-action-form { width: 100%; display: grid; gap: 8px; }
+.nft-action-form label { margin: 0; color: #a1a1b5; font-size: 12px; }
+.nft-action-form > div { display: flex; gap: 9px; }
+.nft-action-form input { min-width: 0; flex: 1; min-height: 46px; padding: 9px 12px; border: 1px solid #303140; border-radius: 9px; background: #191923; color: #f4f4fa; font-size: 13px; }
+.nft-detail-info .nft-action-form .button { flex: 0 0 auto; width: auto; padding: 0 16px; }
+.nft-confirm-backdrop { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 18px; background: #050509b8; }
+.nft-confirm-dialog { width: min(420px, 100%); display: grid; gap: 12px; padding: 22px; border: 1px solid #40425c; border-radius: 14px; background: #222330; }
+.nft-confirm-dialog h2 { margin: 0; font-size: 20px; font-weight: 600; }
+.nft-confirm-dialog p { color: #d4d5e3; font-size: 13px; }
+.nft-confirm-dialog strong { font-size: 25px; }
+.nft-confirm-dialog small { color: #a1a1b5; font-size: 11px; line-height: 1.5; }
+.nft-confirm-dialog > div { display: flex; gap: 10px; margin-top: 8px; }
+.nft-detail-info .nft-confirm-dialog .button { min-height: 42px; }
 .nft-section-nav { display: flex; align-items: center; gap: 28px; overflow-x: auto; border-bottom: 1px solid #303140; margin-top: 25px; white-space: nowrap; }
 .nft-section-nav a { padding: 12px 2px; border-bottom: 2px solid transparent; color: #a1a1b5; font-size: 13px; font-weight: 500; }
 .nft-section-nav a.active { color: #f4f4fa; border-color: #2c50e6; }

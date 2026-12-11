@@ -27,7 +27,8 @@ function CopyValue({ value, children, label }) {
 export default function ArtworkDetail({ artwork }) {
   const router = useRouter();
   const { currentAccount, chainId, isCorrectNetwork } = useMarketplace();
-  const { balance } = useWalletBalance(currentAccount, chainId);
+  const [transactionVersion, setTransactionVersion] = useState(0);
+  const { balance } = useWalletBalance(currentAccount, chainId, transactionVersion);
   const [active, setActive] = useState("description");
   const [showAll, setShowAll] = useState(false);
   const ownerAddress = artwork.owner?.walletAddress;
@@ -55,7 +56,7 @@ export default function ArtworkDetail({ artwork }) {
         <div className="nft-detail-info"><span className="nft-eyebrow">NFT DETAILS</span><h1>{artwork.title}</h1><div className="nft-collection-line"><FiLayers />{artwork.collection ? <Link href={`/collections/${artwork.collection.id}`}>{artwork.collection.name}</Link> : <span>Tác phẩm độc lập</span>}{artwork.category && <span>· {artwork.category.name}</span>}</div>
           <div className="nft-creator"><span className="nft-creator-avatar">{(artwork.artist?.username || artwork.artist?.walletAddress || "K").charAt(0).toUpperCase()}</span><div><small>Creator</small>{artwork.artist?.walletAddress ? <Link href={`/artists/${artwork.artist.walletAddress}`}>{artwork.artist.username || short(artwork.artist.walletAddress)}</Link> : <strong>{artwork.artist?.username || "Chưa cập nhật"}</strong>}</div></div>
           <div className="nft-price-line"><div><small>Giá niêm yết</small><strong>{artwork.status === "LISTED" ? `${formatEthPrice(artwork.price)} ETH` : "Chưa mở bán"}</strong></div><span className={`nft-listing-status ${artwork.status === "LISTED" ? "is-listed" : ""}`}>{status}</span></div>
-          <BuyArtworkAction artwork={artwork} />
+          <BuyArtworkAction artwork={artwork} onSuccess={() => { setTransactionVersion(value => value + 1); router.refresh(); }} />
         </div>
       </div>
       <nav className="nft-section-nav" aria-label="Nội dung tác phẩm">{sections.map(([id, label]) => <a key={id} href={`#${id}`} className={active === id ? "active" : ""} onClick={() => setActive(id)}>{label}</a>)}</nav>

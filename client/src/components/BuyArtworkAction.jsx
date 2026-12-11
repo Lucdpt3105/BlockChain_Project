@@ -1,17 +1,37 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useAuth } from "../context/AuthContext";
 import { useMarketplace } from "../hooks";
+import { formatEthPrice } from "../utils/formatEthPrice";
 
-export default function BuyArtworkAction({ artwork }) {
+export default function BuyArtworkAction({ artwork, onSuccess }) {
   const { user } = useAuth();
-  const { currentAccount, chainId, isLoading, buyArtwork, switchToLocalNetwork, error, notice } = useMarketplace();
-  if (artwork.status !== "LISTED") return <p className="market-purchase-note">Tác phẩm này chưa mở bán.</p>;
-  if (!user) return <Link className="button primary" href={`/login?next=${encodeURIComponent(`/artworks/${artwork.id}`)}`}>Đăng nhập để mua NFT</Link>;
-  if (!user.walletAddress) return <Link className="button primary" href={`/profile/wallet?next=${encodeURIComponent(`/artworks/${artwork.id}`)}`}>Liên kết ví để mua NFT</Link>;
-  if (user.walletAddress.toLowerCase() === artwork.owner?.walletAddress?.toLowerCase()) return <p className="market-purchase-note">Bạn đang sở hữu tác phẩm này.</p>;
+  const { currentAccount, chainId, isLoading, buyArtwork, listArtwork, cancelListing, updateListingPrice, transferArtwork, switchToLocalNetwork, error, notice } = useMarketplace();
+  const [confirmBuy, setConfirmBuy] = useState(false);
+  const [price, setPrice] = useState(String(artwork.price || ""));
+  const [recipient, setRecipient] = useState("");
+  const [formError, setFormError] = useState("");
+  const listed = artwork.status === "LISTED";
+  const owner = Boolean(user?.walletAddress && artwork.owner?.walletAddress && user.walletAddress.toLowerCase() === artwork.owner.walletAddress.toLowerCase());
+  const ready = Boolean(user?.walletAddress && currentAccount?.toLowerCase() === user.walletAddress.toLowerCase() && chainId === 31337);
+  const action = async (handler) => { setFormError(""); const done = await handler(); if (done) onSuccess?.(); return done; };
+  const validPrice = () => /^\d+(?:\.\d{1,18})?$/.test(price) && Number(price) > 0;
+
+  if (!artwork.tokenId) return <p className="market-purchase-note">NFT đang chờ xác nhận mint trên blockchain.</p>;
+  if (!listed && !owner) return <p className="market-purchase-note">Tác phẩm chưa mở bán.</p>;
+  if (!user) return <Link className="button primary" href={`/login?next=${encodeURIComponent(`/artworks/${artwork.id}`)}`}>Mua ngay</Link>;
+  if (!user.walletAddress) return <Link className="button primary" href={`/profile/wallet?next=${encodeURIComponent(`/artworks/${artwork.id}`)}`}>Liên kết MetaMask để giao dịch</Link>;
   if (!currentAccount || currentAccount.toLowerCase() !== user.walletAddress.toLowerCase()) return <div className="market-purchase-action"><p>Hãy chọn ví {user.walletAddress} đã liên kết với tài khoản.</p><Link className="button secondary" href="/profile/wallet">Kiểm tra ví</Link></div>;
   if (chainId !== 31337) return <div className="market-purchase-action"><p>Hãy chuyển MetaMask sang Hardhat Local.</p><button type="button" className="button secondary" onClick={switchToLocalNetwork}>Chuyển mạng</button></div>;
-  return <div className="market-purchase-action"><button type="button" className="button primary" disabled={isLoading} onClick={() => buyArtwork(artwork.tokenId, String(artwork.price), artwork.id)}>{isLoading ? "Đang xử lý…" : `Mua NFT · ${artwork.price} ETH`}</button>{error && <p className="auth-error" role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}</div>;
+
+  return <div className="market-purchase-action">
+    {!owner && listed && <button type="button" className="button primary" disabled={isLoading || !ready} onClick={() => setConfirmBuy(true)}>Mua ngay</button>}
+    {owner && !listed && <form className="nft-action-form" onSubmit={event => { event.preventDefault(); if (!validPrice()) { setFormError("Giá bán phải lớn hơn 0 và có tối đa 18 chữ số thập phân."); return; } action(() => listArtwork(artwork.tokenId, price, artwork.id)); }}><label htmlFor="nft-list-price">Giá bán · ETH</label><div><input id="nft-list-price" type="number" min="0.000000000000000001" step="any" value={price} onChange={event => setPrice(event.target.value)} /><button type="submit" className="button primary" disabled={isLoading}>Đăng bán NFT</button></div></form>}
+    {owner && listed && <><form className="nft-action-form" onSubmit={event => { event.preventDefault(); if (!validPrice()) { setFormError("Giá mới phải lớn hơn 0 và có tối đa 18 chữ số thập phân."); return; } action(() => updateListingPrice(artwork.tokenId, price, artwork.id)); }}><label htmlFor="nft-update-price">Giá mới · ETH</label><div><input id="nft-update-price" type="number" min="0.000000000000000001" step="any" value={price} onChange={event => setPrice(event.target.value)} /><button type="submit" className="button primary" disabled={isLoading}>Cập nhật giá</button></div></form><button type="button" className="button secondary" disabled={isLoading} onClick={() => { if (window.confirm("Hủy niêm yết NFT này?")) action(() => cancelListing(artwork.tokenId, artwork.id)); }}>Hủy niêm yết</button></>}
+    {owner && !listed && <form className="nft-action-form" onSubmit={event => { event.preventDefault(); if (!/^0x[a-fA-F0-9]{40}$/.test(recipient)) { setFormError("Địa chỉ ví nhận không hợp lệ."); return; } if (window.confirm(`Chuyển NFT #${artwork.tokenId} đến ${recipient}?`)) action(() => transferArtwork(artwork.tokenId, recipient, artwork.id)); }}><label htmlFor="nft-recipient">Chuyển NFT đến ví</label><div><input id="nft-recipient" value={recipient} onChange={event => setRecipient(event.target.value.trim())} placeholder="0x…" /><button type="submit" className="button secondary" disabled={isLoading}>Chuyển NFT</button></div></form>}
+    {formError && <p className="auth-error" role="alert">{formError}</p>}{error && <p className="auth-error" role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
+    {confirmBuy && <div className="nft-confirm-backdrop"><div className="nft-confirm-dialog" role="dialog" aria-modal="true" aria-label="Xác nhận mua NFT"><h2>Xác nhận mua NFT</h2><p>{artwork.title}</p><strong>{formatEthPrice(artwork.price)} ETH</strong><small>MetaMask sẽ hiển thị giao dịch để bạn xác nhận. Giá được kiểm tra lại trên blockchain trước khi gửi.</small><div><button type="button" className="button secondary" onClick={() => setConfirmBuy(false)} disabled={isLoading}>Để sau</button><button type="button" className="button primary" disabled={isLoading} onClick={async () => { setConfirmBuy(false); await action(() => buyArtwork(artwork.tokenId, String(artwork.price), artwork.id)); }}>Tiếp tục</button></div></div></div>}
+  </div>;
 }
