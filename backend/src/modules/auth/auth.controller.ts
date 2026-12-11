@@ -4,6 +4,7 @@ import { generateNonce, SiweMessage } from "siwe";
 import jwt from "jsonwebtoken";
 import { prisma } from "../../config/prisma";
 import { jwtSecret } from "../../config/security";
+import { accessTokenFor as hybridAccessTokenFor, publicUser } from "./auth.service";
 
 const accessTokenLifetime = "15m";
 const refreshTokenLifetimeMs = 7 * 24 * 60 * 60 * 1000;
@@ -13,13 +14,7 @@ function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-function accessTokenFor(user: { id: string; walletAddress: string; role: string }): string {
-  return jwt.sign(
-    { userId: user.id, walletAddress: user.walletAddress, role: user.role },
-    jwtSecret,
-    { expiresIn: accessTokenLifetime }
-  );
-}
+const accessTokenFor = hybridAccessTokenFor;
 
 async function issueRefreshToken(userId: string): Promise<string> {
   const rawToken = randomBytes(48).toString("base64url");
@@ -76,10 +71,10 @@ export class AuthController {
         res.status(404).json({ error: "Ví này chưa được đăng ký. Hãy tạo tài khoản." });
         return;
       }
-      if (!user) user = await prisma.user.create({ data: { walletAddress, username: username.trim() } });
+      if (!user) user = await prisma.user.create({ data: { walletAddress, walletLinkedAt: new Date(), username: username.trim() } });
       const token = accessTokenFor(user);
       const refreshToken = await issueRefreshToken(user.id);
-      res.json({ success: true, token, refreshToken, user });
+      res.json({ success: true, token, refreshToken, user: publicUser(user) });
     } catch (error) {
       res.status(401).json({ error: error instanceof Error ? error.message : "Không xác thực được ví." });
     }
@@ -106,7 +101,7 @@ export class AuthController {
         });
       });
 
-      res.json({ success: true, token: accessTokenFor(stored.user), refreshToken: nextRawToken, user: stored.user });
+      res.json({ success: true, token: accessTokenFor(stored.user), refreshToken: nextRawToken, user: publicUser(stored.user) });
     } catch (error) {
       res.status(401).json({ error: error instanceof Error ? error.message : "Không làm mới được phiên đăng nhập." });
     }
