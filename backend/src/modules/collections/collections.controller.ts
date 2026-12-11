@@ -82,7 +82,7 @@ export class CollectionsController {
         where: { id: req.params.id },
         include: {
           owner: { select: { walletAddress: true, username: true } },
-          artworks: { where: { tokenId: { not: null } }, orderBy: { createdAt: "desc" }, select: { id: true, title: true, thumbnailUrl: true, tokenId: true, status: true, price: true } },
+          artworks: { where: { tokenId: { not: null } }, orderBy: { createdAt: "desc" }, select: { id: true, title: true, thumbnailUrl: true, tokenId: true, status: true, price: true, artist: { select: { username: true, walletAddress: true, avatarUrl: true } } } },
         },
       });
       if (!collection) { res.status(404).json({ error: "Không tìm thấy bộ sưu tập." }); return; }

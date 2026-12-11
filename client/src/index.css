@@ -78,6 +78,8 @@
 .market-skeleton span { display: block; height: 14px; margin: 16px 12px 0; background: #303144; border-radius: 5px; }
 .market-skeleton span:last-child { width: 55%; }
 .market-skeleton-title { height: 170px; }
+.market-detail-page { padding-top: 25px; }
+.market-detail-creator { color: #9fb3ff !important; margin-top: 15px; }
 .market-mobile-filter, .market-drawer-backdrop { display: none; }
 @media (min-width: 1600px) { .market-cards { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 @media (max-width: 1150px) { .market-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

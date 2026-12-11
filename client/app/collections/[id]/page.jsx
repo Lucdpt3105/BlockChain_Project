@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getApiData } from "../../lib/server-api";
+import { MarketplaceArtworkCard } from "../../../src/components/MarketplaceCards";
 
 export const dynamic = "force-dynamic";
 
@@ -19,18 +20,9 @@ export default async function CollectionDetailPage({ params }) {
   const { id } = await params;
   const collection = await getCollection(id);
   if (!collection) notFound();
-  return (
-    <main className="content-width editorial-page mx-auto max-w-6xl px-5">
-      <Link className="text-link" href="/collections">← Tất cả bộ sưu tập</Link>
-      <p className="section-index">BỘ SƯU TẬP NGHỆ SĨ</p>
-      <h1>{collection.name}</h1>
-      <p className="page-intro">{collection.description || "Bộ sưu tập tác phẩm trên ArtMarket."}</p>
-      <p className="owner">Tuyển chọn bởi {collection.owner?.username || collection.owner?.walletAddress}</p>
-      {collection.artworks?.length ? (
-        <div className="simple-artwork-list">
-          {collection.artworks.map((artwork) => <Link href={`/artworks/${artwork.id}`} key={artwork.id}><span>{artwork.title}</span><span>{artwork.status}</span></Link>)}
-        </div>
-      ) : <p className="page-state">Bộ sưu tập chưa có tác phẩm.</p>}
-    </main>
-  );
+  return <main className="market-page market-detail-page"><div className="content-width market-main">
+    <Link className="text-link" href="/collections?tab=collections">← Tất cả bộ sưu tập</Link>
+    <header className="market-heading"><span className="section-index">KRYPT / COLLECTIONS</span><h1>{collection.name}</h1><p>{collection.description || "Bộ sưu tập nghệ thuật số trên KRYPT."}</p><p className="market-detail-creator">Tác giả: {collection.owner?.username || collection.owner?.walletAddress || "Nghệ sĩ KRYPT"} · {collection.artworks.length} NFT</p></header>
+    {collection.artworks.length ? <div className="market-cards">{collection.artworks.map(artwork => <MarketplaceArtworkCard key={artwork.id} artwork={{ ...artwork, collection: { name: collection.name } }} view="grid" />)}</div> : <div className="market-state"><h2>Chưa có tác phẩm</h2><p>Bộ sưu tập này chưa có NFT được phát hành.</p></div>}
+  </div></main>;
 }

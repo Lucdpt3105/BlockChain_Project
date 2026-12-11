@@ -65,7 +65,7 @@ export default function CollectionsMarketplace() {
   const total = data?.total || 0;
 
   return <div className="market-page">
-    <Navbar currentAccount={currentAccount} balance={balance} isCorrectNetwork={isCorrectNetwork} onNavigate={() => router.push("/#market")} />
+    <Navbar currentAccount={currentAccount} balance={balance} isCorrectNetwork={isCorrectNetwork} onNavigate={() => router.push("/gallery")} />
     <main className="content-width market-main">
       <header className="market-heading"><span className="section-index">KRYPT / COLLECTIONS</span><h1>Khám phá bộ sưu tập.</h1><p>Khám phá những tác phẩm nghệ thuật kỹ thuật số độc đáo.</p></header>
       <div className="market-topbar"><div className="market-search"><FiSearch /><input value={searchInput} onChange={event => setSearchInput(event.target.value)} placeholder="Tìm NFT, bộ sưu tập, nghệ sĩ hoặc Token ID" aria-label="Tìm kiếm tác phẩm" />{searchInput && <button type="button" aria-label="Xóa tìm kiếm" onClick={() => setSearchInput("")}><FiX /></button>}</div><button type="button" className="market-mobile-filter" onClick={() => setDrawer(true)}><FiSliders /> Bộ lọc {selected ? `(${selected})` : ""}</button></div>
