@@ -9,7 +9,7 @@ import { discoverMetaMask, getMetaMaskProvider } from "../utils/metamaskProvider
 
 export const TransactionContext = React.createContext();
 const CHAIN_ID = artNft.chainId;
-const messageFor = (address, nonce) => `${window.location.host} wants you to sign in with your Ethereum account:\n${ethers.utils.getAddress(address)}\n\nXác thực tài khoản KRYPT bằng chữ ký ví.\n\nURI: ${window.location.origin}\nVersion: 1\nChain ID: ${CHAIN_ID}\nNonce: ${nonce}\nIssued At: ${new Date().toISOString()}`;
+const messageFor = (address, nonce) => `${window.location.host} wants you to sign in with your Ethereum account:\n${ethers.utils.getAddress(address)}\n\nSign in to KRYPT with your wallet.\n\nURI: ${window.location.origin}\nVersion: 1\nChain ID: ${CHAIN_ID}\nNonce: ${nonce}\nIssued At: ${new Date().toISOString()}`;
 const errorMessage = e => {
   const code = e?.code ?? e?.error?.code ?? e?.data?.code;
   if (code === 4001 || code === "ACTION_REJECTED") return "Bạn đã từ chối yêu cầu trong MetaMask.";

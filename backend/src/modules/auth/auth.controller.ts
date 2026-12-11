@@ -14,6 +14,14 @@ function hashToken(token: string): string {
 
 const accessTokenFor = hybridAccessTokenFor;
 
+function parseSignedMessage(message: string, res: Response): SiweMessage | null {
+  try { return new SiweMessage(message); }
+  catch {
+    res.status(400).json({ error: "Thông điệp ký ví không đúng định dạng SIWE. Hãy tải lại trang rồi thử lại." });
+    return null;
+  }
+}
+
 async function issueRefreshToken(userId: string): Promise<string> {
   const rawToken = randomBytes(48).toString("base64url");
   const expiresAt = new Date(Date.now() + refreshTokenLifetimeMs);
@@ -48,7 +56,8 @@ export class AuthController {
     try {
       const { message, signature } = req.body || {};
       if (typeof message !== "string" || typeof signature !== "string") { res.status(400).json({ error: "Thiếu chữ ký ví." }); return; }
-      const siwe = new SiweMessage(message);
+      const siwe = parseSignedMessage(message, res);
+      if (!siwe) return;
       const challenge = nonces.get(siwe.nonce);
       nonces.delete(siwe.nonce);
       if (!challenge || challenge.purpose !== "LINK" || challenge.userId !== req.user!.userId || challenge.expiresAt < Date.now()) { res.status(401).json({ error: "Phiên liên kết ví đã hết hạn." }); return; }
@@ -79,7 +88,8 @@ export class AuthController {
         return;
       }
 
-      const siwe = new SiweMessage(message);
+      const siwe = parseSignedMessage(message, res);
+      if (!siwe) return;
       const challenge = nonces.get(siwe.nonce);
       // Consume before asynchronous verification so a challenge cannot be replayed.
       nonces.delete(siwe.nonce);
