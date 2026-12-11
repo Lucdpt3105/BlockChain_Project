@@ -26,7 +26,7 @@
 .nft-ownership strong { font-size: 12px; font-weight: 500; }
 .nft-copy { position: relative; display: inline-flex; align-items: center; justify-content: flex-start; gap: 6px; max-width: 100%; border: 0; padding: 0; background: none; color: #e7e8f6; font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nft-copy svg { color: #a3b3ff; flex: none; }
-.nft-copied { position: absolute; left: 0; bottom: calc(100% + 4px); padding: 4px 7px; border-radius: 5px; background: #2c50e6; color: #fff; font-size: 10px; }
+.nft-copy > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .nft-detail-info { padding: 4px 0; }
 .nft-eyebrow { color: #9cb0ff; font-size: 11px; font-weight: 600; letter-spacing: .12em; }
 .nft-detail-info h1 { margin: 8px 0 10px; font-size: clamp(28px, 2.5vw, 36px); line-height: 1.25; font-weight: 600; letter-spacing: -.03em; overflow-wrap: anywhere; }

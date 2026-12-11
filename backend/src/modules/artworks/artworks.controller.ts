@@ -292,7 +292,7 @@ export class ArtworksController {
       const attributes = await readArtworkAttributes(artwork.metadataIpfsCid);
       const operationHashes = new Set(artwork.seedOperations.map(item => item.txHash));
       const saleHashes = new Set(artwork.transactions.map(item => item.txHash));
-      const transferHistory: { kind: string; txHash: string; blockNumber: number; price: null; fromAddress: string; toAddress: string; createdAt: Date }[] = [];
+      const transferHistory: { kind: string; txHash: string; blockNumber: number; price: null; fromAddress: string | null; toAddress: string; createdAt: Date }[] = [];
       if (artwork.tokenId) {
         try {
           const nft = getArtNFTContract();
@@ -304,7 +304,7 @@ export class ArtworksController {
               if (!(log instanceof ethers.EventLog) || operationHashes.has(log.transactionHash) || saleHashes.has(log.transactionHash)) continue;
               const block = await provider.getBlock(log.blockNumber);
               transferHistory.push({ kind: log.args.from === ethers.ZeroAddress ? "MINT" : "TRANSFER", txHash: log.transactionHash, blockNumber: log.blockNumber,
-                price: null, fromAddress: log.args.from.toLowerCase(), toAddress: log.args.to.toLowerCase(), createdAt: new Date(Number(block?.timestamp || 0) * 1000) });
+                price: null, fromAddress: log.args.from === ethers.ZeroAddress ? null : log.args.from.toLowerCase(), toAddress: log.args.to.toLowerCase(), createdAt: new Date(Number(block?.timestamp || 0) * 1000) });
             }
           }
         } catch { /* Existing database history remains available if RPC is offline. */ }

@@ -21,7 +21,7 @@ const metadataLink = uri => uri?.startsWith("ipfs://") ? `https://ipfs.io/ipfs/$
 function CopyValue({ value, children, label }) {
   const [copied, setCopied] = useState(false);
   if (!value) return <span>—</span>;
-  return <button type="button" className="nft-copy" title={value} aria-label={`Sao chép ${label}`} onClick={async () => { try { await navigator.clipboard.writeText(value); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* Clipboard permission denied. */ } }}>{children || short(value)} <FiCopy />{copied && <span role="status" className="nft-copied">Đã sao chép</span>}</button>;
+  return <button type="button" className="nft-copy" title={value} aria-label={`Sao chép ${label}`} onClick={async () => { try { await navigator.clipboard.writeText(value); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* Clipboard permission denied. */ } }}><span role="status">{copied ? "Đã sao chép" : children || short(value)}</span> <FiCopy /></button>;
 }
 
 export default function ArtworkDetail({ artwork }) {
