@@ -160,6 +160,15 @@ export const TransactionsProvider = ({ children }) => {
     acceptSession(result);
     return result.user;
   }, [user, acceptSession, ensureAuthorizedAccount, getProvider, signAuthMessage]);
+  const unlinkWallet = useCallback(async () => {
+    if (!user?.walletAddress) throw new Error("Tài khoản chưa liên kết ví.");
+    const token = await getAccessToken();
+    const result = await api("/users/me/wallet", { method: "DELETE", token });
+    setUser(result.user);
+    setNotice("Đã gỡ liên kết ví khỏi hồ sơ.");
+    setError("");
+    return result.user;
+  }, [user, getAccessToken, setUser]);
   const switchToLocalNetwork = useCallback(async () => {
     try {
       const injected = getMetaMaskProvider();
@@ -219,8 +228,8 @@ export const TransactionsProvider = ({ children }) => {
     injected.on?.("chainChanged", chainChanged);
     return () => { stopDiscovery(); injected.removeListener?.("accountsChanged", accountsChanged); injected.removeListener?.("chainChanged", chainChanged); };
   }, [getProvider, refreshArtworks]);
-  const value = useMemo(() => ({ artworks, currentAccount, user, authStatus: status, chainId, contractsReady, isCorrectNetwork, isLoading, isRefreshing, notice, error, connectWallet, signInWithWallet, linkWallet, switchToLocalNetwork, refreshArtworks, mintArtwork, retrySync, updateProfile,
+  const value = useMemo(() => ({ artworks, currentAccount, user, authStatus: status, chainId, contractsReady, isCorrectNetwork, isLoading, isRefreshing, notice, error, connectWallet, signInWithWallet, linkWallet, unlinkWallet, switchToLocalNetwork, refreshArtworks, mintArtwork, retrySync, updateProfile,
     listArtwork: (id, price) => marketTransaction(id, "list", price), buyArtwork: (id, price) => marketTransaction(id, "buy", price), cancelListing: id => marketTransaction(id, "cancel"),
-  }), [artworks, currentAccount, user, status, chainId, contractsReady, isCorrectNetwork, isLoading, isRefreshing, notice, error, connectWallet, signInWithWallet, linkWallet, switchToLocalNetwork, refreshArtworks, mintArtwork, retrySync, updateProfile, marketTransaction]);
+  }), [artworks, currentAccount, user, status, chainId, contractsReady, isCorrectNetwork, isLoading, isRefreshing, notice, error, connectWallet, signInWithWallet, linkWallet, unlinkWallet, switchToLocalNetwork, refreshArtworks, mintArtwork, retrySync, updateProfile, marketTransaction]);
   return <TransactionContext.Provider value={value}>{children}</TransactionContext.Provider>;
 };

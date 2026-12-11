@@ -11,6 +11,22 @@ const profileSchema = z.object({
 });
 
 export class UsersController {
+  static async unlinkWallet(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const user = await prisma.user.findUnique({ where: { id: req.user!.userId } });
+      if (!user) { res.status(404).json({ error: "Không tìm thấy tài khoản." }); return; }
+      if (!user.walletAddress) { res.status(409).json({ error: "Tài khoản chưa liên kết ví." }); return; }
+      if (!user.passwordHash && !user.firebaseUid) {
+        res.status(403).json({ error: "Hãy liên kết email hoặc mật khẩu trước khi gỡ ví để không mất quyền truy cập tài khoản." });
+        return;
+      }
+      const updated = await prisma.user.update({
+        where: { id: user.id },
+        data: { walletAddress: null, walletLinkedAt: null },
+      });
+      res.json({ success: true, user: publicUser(updated) });
+    } catch { res.status(500).json({ error: "Không thể gỡ liên kết ví lúc này." }); }
+  }
   static async me(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const user = await prisma.user.findUnique({ where: { id: req.user!.userId }, include: { _count: { select: { ownedArtworks: true, createdArtworks: true, collections: true } } } });
