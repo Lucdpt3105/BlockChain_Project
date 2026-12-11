@@ -9,7 +9,7 @@ import { useMarketplace, useWalletBalance } from "../hooks";
 import { api } from "../utils/api";
 
 const tabs = [["all", "Tất cả tác phẩm"], ["collections", "Bộ sưu tập"], ["listed", "Đang mở bán"], ["new", "Mới phát hành"]];
-const sorts = [["newest", "Mới nhất"], ["oldest", "Cũ nhất"], ["price_asc", "Giá thấp đến cao"], ["price_desc", "Giá cao đến thấp"]];
+const sorts = [["newest", "Mới nhất"], ["oldest", "Cũ nhất"], ["price_asc", "Giá thấp đến cao"], ["price_desc", "Giá cao đến thấp"], ["recent_sale", "Giao dịch gần đây"]];
 
 export default function CollectionsMarketplace() {
   const router = useRouter();

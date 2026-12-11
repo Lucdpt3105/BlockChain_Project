@@ -12,7 +12,7 @@ export async function marketplaceArtworks(req: Request, res: Response): Promise<
     const sort = typeof query.sort === "string" ? query.sort : "newest";
     const minPrice = query.minPrice === undefined || query.minPrice === "" ? null : Number(query.minPrice);
     const maxPrice = query.maxPrice === undefined || query.maxPrice === "" ? null : Number(query.maxPrice);
-    if (!["all", "listed", "unlisted"].includes(status) || !["newest", "oldest", "price_asc", "price_desc"].includes(sort)
+    if (!["all", "listed", "unlisted"].includes(status) || !["newest", "oldest", "price_asc", "price_desc", "recent_sale"].includes(sort)
       || [minPrice, maxPrice].some(value => value !== null && (!Number.isFinite(value) || value < 0))
       || (minPrice !== null && maxPrice !== null && minPrice > maxPrice)) {
       res.status(400).json({ error: "Bộ lọc không hợp lệ." }); return;
@@ -36,13 +36,17 @@ export async function marketplaceArtworks(req: Request, res: Response): Promise<
     }
     const orderBy: Prisma.ArtworkOrderByWithRelationInput = sort === "price_asc" ? { price: "asc" }
       : sort === "price_desc" ? { price: "desc" } : { createdAt: sort === "oldest" ? "asc" : "desc" };
-    const [total, artworks, categories, collections] = await Promise.all([
+    const recentIds = sort === "recent_sale" ? (await prisma.artwork.findMany({ where, select: { id: true, createdAt: true, transactions: { select: { createdAt: true }, orderBy: { createdAt: "desc" }, take: 1 } } }))
+      .sort((a, b) => (b.transactions[0]?.createdAt.getTime() || 0) - (a.transactions[0]?.createdAt.getTime() || 0) || b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id))
+      .slice((page - 1) * limit, page * limit).map(item => item.id) : null;
+    const [total, pageArtworks, categories, collections] = await Promise.all([
       prisma.artwork.count({ where }),
-      prisma.artwork.findMany({ where, orderBy: [orderBy, { id: "asc" }], skip: (page - 1) * limit, take: limit,
+      prisma.artwork.findMany({ where: recentIds ? { id: { in: recentIds } } : where, orderBy: [orderBy, { id: "asc" }], skip: recentIds ? 0 : (page - 1) * limit, take: limit,
         include: { artist: { select: { id: true, username: true, walletAddress: true, avatarUrl: true } }, collection: { select: { id: true, name: true } }, category: { select: { id: true, name: true } } } }),
       prisma.category.findMany({ where: { artworks: { some: { tokenId: { not: null } } } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
       prisma.collection.findMany({ where: { artworks: { some: { tokenId: { not: null } } } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     ]);
+    const artworks = recentIds ? pageArtworks.sort((a, b) => recentIds.indexOf(a.id) - recentIds.indexOf(b.id)) : pageArtworks;
     res.json({ success: true, artworks, total, page, limit, pages: Math.max(1, Math.ceil(total / limit)), filters: { categories, collections } });
   } catch (error) {
     res.status(500).json({ error: "Không tải được tác phẩm. Hãy thử lại." });
