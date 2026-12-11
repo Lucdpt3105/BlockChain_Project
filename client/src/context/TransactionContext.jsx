@@ -8,7 +8,7 @@ import { useAuth } from "./AuthContext";
 
 export const TransactionContext = React.createContext();
 const CHAIN_ID = artNft.chainId;
-const messageFor = (address, nonce) => `${window.location.host} wants you to sign in with your Ethereum account:\n${ethers.utils.getAddress(address)}\n\nSign in to ArtMarket.\n\nURI: ${window.location.origin}\nVersion: 1\nChain ID: ${CHAIN_ID}\nNonce: ${nonce}\nIssued At: ${new Date().toISOString()}`;
+const messageFor = (address, nonce) => `${window.location.host} wants you to sign in with your Ethereum account:\n${ethers.utils.getAddress(address)}\n\nXác thực tài khoản KRYPT bằng chữ ký ví.\n\nURI: ${window.location.origin}\nVersion: 1\nChain ID: ${CHAIN_ID}\nNonce: ${nonce}\nIssued At: ${new Date().toISOString()}`;
 const errorMessage = e => e?.code === 4001 || e?.code === "ACTION_REJECTED" ? "Bạn đã từ chối yêu cầu trong ví." : e?.reason || e?.data?.message || e?.message || "Không thể hoàn tất. Hãy thử lại.";
 const PENDING_KEY = "artmarket.pendingSync";
 
@@ -133,9 +133,9 @@ export const TransactionsProvider = ({ children }) => {
     if (accountRef.current !== address) throw new Error("Ví đã thay đổi. Hãy thử lại.");
     const result = await linkWalletSignature({ message, signature });
     if (!result.success) throw new Error(result.error);
-    setUser(result.user);
+    acceptSession(result);
     return result.user;
-  }, [user, ensureAuthorizedAccount, getProvider, setUser]);
+  }, [user, acceptSession, ensureAuthorizedAccount, getProvider]);
   const switchToLocalNetwork = useCallback(async () => {
     try {
       await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: ethers.utils.hexValue(CHAIN_ID) }] });

@@ -18,6 +18,8 @@ router.post("/email/change-password", authMiddleware as any, emailLimit, EmailAu
 
 router.get("/nonce", AuthController.getNonce);
 router.post("/verify", AuthController.verifySignature);
+router.post("/link/nonce", authMiddleware as any, AuthController.linkNonce as any);
+router.post("/link/verify", authMiddleware as any, AuthController.linkVerify as any);
 router.post("/refresh", AuthController.refresh);
 router.post("/logout", AuthController.logout);
 // No unsigned wallet login, including development.

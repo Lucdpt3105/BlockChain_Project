@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import { UserRole } from "@prisma/client";
 
 import { jwtSecret as JWT_SECRET } from "../../config/security";
+import { prisma } from "../../config/prisma";
 
 export interface AuthenticatedUser {
   userId: string;
@@ -24,11 +25,11 @@ export interface AuthenticatedRequest extends Request {
   user?: AuthenticatedUser;
 }
 
-export function authMiddleware(
+export async function authMiddleware(
   req: AuthenticatedRequest,
   res: Response,
   next: NextFunction
-): void {
+): Promise<void> {
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
@@ -40,7 +41,9 @@ export function authMiddleware(
 
   try {
     const decoded = jwt.verify(token, JWT_SECRET) as AuthenticatedUser;
-    req.user = decoded;
+    const user = await prisma.user.findUnique({ where: { id: decoded.userId }, select: { id: true, walletAddress: true, role: true, accountStatus: true } });
+    if (!user || user.accountStatus !== "ACTIVE") { res.status(401).json({ error: "Phiên đăng nhập không còn hợp lệ." }); return; }
+    req.user = { userId: user.id, walletAddress: user.walletAddress, role: user.role };
     next();
   } catch (error) {
     res.status(401).json({ error: "Unauthorized: Token expired or invalid signature." });
