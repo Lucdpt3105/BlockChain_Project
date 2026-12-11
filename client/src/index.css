@@ -25,8 +25,8 @@
 .market-filter details { border-top: 1px solid #303144; padding: 15px 0; }
 .market-filter summary { cursor: pointer; font-weight: 600; font-size: 14px; }
 .market-filter-options { display: grid; gap: 11px; margin-top: 15px; }
-.market-filter-options label { margin: 0; display: flex; align-items: center; gap: 9px; color: #c7c7d5; font-size: 13px; cursor: pointer; }
-.market-filter-options input { accent-color: #3157ea; }
+.market-filter-options label { margin: 0; display: flex; align-items: center; justify-content: flex-start; gap: 8px; color: #c7c7d5; font-size: 12px; line-height: 1.4; white-space: nowrap; cursor: pointer; }
+.market-filter-options input[type="radio"], .market-filter-options input[type="checkbox"] { appearance: auto; box-sizing: border-box; flex: 0 0 15px; width: 15px; min-width: 15px; max-width: 15px; height: 15px; min-height: 15px; max-height: 15px; padding: 0; margin: 0; border: 0; border-radius: 50%; background: transparent; accent-color: #2c50e6; box-shadow: none; }
 .market-price { margin-top: 14px; }
 .market-price > div { display: flex; gap: 6px; }
 .market-price input { width: 50%; min-width: 0; background: #101018; border: 1px solid #414156; color: white; border-radius: 7px; padding: 9px; font-size: 12px; }
@@ -151,7 +151,7 @@ h2 { font-size: 28px; letter-spacing: -.035em; font-weight: 400; margin-top: 8px
 .icon-button:hover:not(:disabled) { background: #ffffff0c; }
 label { display: block; font-size: 14px; margin: 24px 0 8px; }
 .create-panel form p { font-size: 12px; color: #b5b7ca; margin-bottom: 16px; }
-input,
+input:not([type="radio"]):not([type="checkbox"]),
 input[type="text"],
 input[type="number"],
 input[type="search"],
@@ -171,7 +171,7 @@ input[type="file"] {
   background-color: #161826;
   color: #d5d5e1;
 }
-input:focus,
+input:not([type="radio"]):not([type="checkbox"]):focus,
 input[type="text"]:focus,
 input[type="number"]:focus,
 textarea:focus {
