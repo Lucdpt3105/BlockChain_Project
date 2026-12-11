@@ -99,10 +99,11 @@ export const TransactionsProvider = ({ children }) => {
       accountRef.current = accounts[0]?.toLowerCase() || "";
       setCurrentAccount(accountRef.current);
       setChainId((await provider.getNetwork()).chainId);
+      if (user?.walletAddress && accountRef.current !== user.walletAddress.toLowerCase()) throw new Error("Ví đang chọn không khớp ví đã liên kết với tài khoản KRYPT.");
       setNotice("Đã kết nối MetaMask.");
       return accountRef.current;
     } catch (e) { setError(errorMessage(e)); }
-  }, [getProvider]);
+  }, [getProvider, user]);
   const signInWithWallet = useCallback(async (intent, username) => {
     const provider = getProvider();
     const address = await ensureAuthorizedAccount(provider);

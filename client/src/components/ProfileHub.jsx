@@ -38,6 +38,7 @@ export default function ProfileHub({ mode }) {
   useEffect(() => {
     if (user) personal.reset({ username: user.username || "", bio: user.bio || "", avatarUrl: user.avatarUrl || "" });
   }, [user, personal.reset]);
+  useEffect(() => { if (user?.email) emailForm.setValue("email", user.email); }, [user?.email, emailForm.setValue]);
   useEffect(() => {
     if (status !== "authenticated") return;
     let active = true;
@@ -65,7 +66,7 @@ export default function ProfileHub({ mode }) {
   const connected = Boolean(user.walletAddress && currentAccount?.toLowerCase() === user.walletAddress.toLowerCase());
 
   return <main>
-    <div className="profile-banner"><span className="profile-avatar">{initials}</span><div><h1>{user.username || "Thành viên KRYPT"}</h1><p>Thành viên KRYPT · tham gia {new Date(user.createdAt).toLocaleDateString("vi-VN")}</p><small>{user.emailVerifiedAt ? "✓ Email đã xác thực" : user.email ? "Email chưa xác thực" : "Chưa thêm email"}</small></div><Link href="/profile/personal" className="button secondary">Chỉnh sửa</Link></div>
+    <div className="profile-banner"><span className="profile-avatar">{user.avatarUrl ? <img src={user.avatarUrl} alt="Ảnh đại diện" referrerPolicy="no-referrer" /> : initials}</span><div><h1>{user.username || "Thành viên KRYPT"}</h1><p>Thành viên KRYPT · tham gia {new Date(user.createdAt).toLocaleDateString("vi-VN")}</p><small>{user.emailVerifiedAt ? "✓ Email đã xác thực" : user.email ? "Email chưa xác thực" : "Chưa thêm email"}</small></div><Link href="/profile/personal" className="button secondary">Chỉnh sửa</Link></div>
     <nav className="profile-tabs" aria-label="Mục hồ sơ">{tabs.map(([key, href, label]) => <Link key={key} href={href} aria-current={mode === key ? "page" : undefined}>{label}</Link>)}</nav>
     {loadError && <p className="auth-error" role="alert">{loadError}</p>}
     {mode === "overview" && <><div className="profile-stats"><div><span>NFT sở hữu</span><strong>{counts?.owned ?? "—"}</strong></div><div><span>NFT đã tạo</span><strong>{counts?.created ?? "—"}</strong></div><div><span>Bộ sưu tập</span><strong>{counts?.collections ?? "—"}</strong></div></div><ProfileCard title="Ví Blockchain">{user.walletAddress ? <><div className="profile-wallet-line"><MetaMaskMark /><span>{user.walletAddress}</span>{balance && <strong>{balance} ETH</strong>}</div><p className="profile-positive"><FiCheckCircle /> Quyền sở hữu ví đã được xác minh.</p><Link className="button secondary" href="/profile/wallet">Quản lý ví</Link></> : <><p>Liên kết MetaMask để tạo NFT, mua bán tác phẩm và quản lý tài sản kỹ thuật số của bạn.</p><Link className="button primary full" href="/profile/wallet">Liên kết MetaMask</Link></>}</ProfileCard></>}

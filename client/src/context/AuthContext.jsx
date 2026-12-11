@@ -10,20 +10,25 @@ export function AuthProvider({ children }) {
   const [status, setStatus] = useState("loading");
   const access = useRef(null);
   const pendingRefresh = useRef(null);
+  const version = useRef(0);
 
   const acceptSession = useCallback((result) => {
+    version.current += 1;
     access.current = { token: result.token, expiresAt: Date.now() + 14 * 60_000 };
     setUser(result.user);
     setStatus("authenticated");
   }, []);
 
   const refresh = useCallback(async () => {
+    const previousVersion = version.current;
     if (!pendingRefresh.current) {
       pendingRefresh.current = refreshWalletSession().finally(() => { pendingRefresh.current = null; });
     }
     const result = await pendingRefresh.current;
-    if (result.success) acceptSession(result);
-    else { access.current = null; setUser(null); setStatus("guest"); }
+    if (version.current === previousVersion) {
+      if (result.success) acceptSession(result);
+      else { access.current = null; setUser(null); setStatus("guest"); }
+    }
     return result;
   }, [acceptSession]);
 
@@ -44,6 +49,7 @@ export function AuthProvider({ children }) {
   }, [acceptSession]);
 
   const signOut = useCallback(async () => {
+    version.current += 1;
     await logoutAccount();
     access.current = null;
     setUser(null);

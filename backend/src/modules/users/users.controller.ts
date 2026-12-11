@@ -56,7 +56,11 @@ export class UsersController {
         return;
       }
 
-      res.status(200).json({ success: true, user: publicUser(user) });
+      res.status(200).json({ success: true, user: {
+        id: user.id, walletAddress: user.walletAddress, username: user.username,
+        bio: user.bio, avatarUrl: user.avatarUrl, createdAt: user.createdAt,
+        createdArtworks: user.createdArtworks, ownedArtworks: user.ownedArtworks,
+      } });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
