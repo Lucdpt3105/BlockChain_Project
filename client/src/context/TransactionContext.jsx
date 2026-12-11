@@ -193,8 +193,8 @@ export const TransactionsProvider = ({ children }) => {
     const receipt = await transaction.wait();
     await syncReceipt(prepared.artwork.id, receipt.transactionHash, "confirm-mint", token);
   }), [getContracts, run, syncReceipt]);
-  const marketTransaction = useCallback((tokenId, action, price) => run(async token => {
-    const item = artworks.find(a => a.tokenId === tokenId);
+  const marketTransaction = useCallback((tokenId, action, price, artworkId) => run(async token => {
+    const item = artworks.find(a => a.tokenId === tokenId) || (artworkId ? { id: artworkId } : null);
     if (!item) throw new Error("Không tìm thấy tác phẩm. Hãy làm mới.");
     const { nft, market } = getContracts();
     if (action === "list") {
@@ -229,7 +229,7 @@ export const TransactionsProvider = ({ children }) => {
     return () => { stopDiscovery(); injected.removeListener?.("accountsChanged", accountsChanged); injected.removeListener?.("chainChanged", chainChanged); };
   }, [getProvider, refreshArtworks]);
   const value = useMemo(() => ({ artworks, currentAccount, user, authStatus: status, chainId, contractsReady, isCorrectNetwork, isLoading, isRefreshing, notice, error, connectWallet, signInWithWallet, linkWallet, unlinkWallet, switchToLocalNetwork, refreshArtworks, mintArtwork, retrySync, updateProfile,
-    listArtwork: (id, price) => marketTransaction(id, "list", price), buyArtwork: (id, price) => marketTransaction(id, "buy", price), cancelListing: id => marketTransaction(id, "cancel"),
+    listArtwork: (id, price) => marketTransaction(id, "list", price), buyArtwork: (id, price, artworkId) => marketTransaction(id, "buy", price, artworkId), cancelListing: id => marketTransaction(id, "cancel"),
   }), [artworks, currentAccount, user, status, chainId, contractsReady, isCorrectNetwork, isLoading, isRefreshing, notice, error, connectWallet, signInWithWallet, linkWallet, unlinkWallet, switchToLocalNetwork, refreshArtworks, mintArtwork, retrySync, updateProfile, marketTransaction]);
   return <TransactionContext.Provider value={value}>{children}</TransactionContext.Provider>;
 };

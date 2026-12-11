@@ -80,6 +80,8 @@
 .market-skeleton-title { height: 170px; }
 .market-detail-page { padding-top: 25px; }
 .market-detail-creator { color: #9fb3ff !important; margin-top: 15px; }
+.market-purchase-action { display: grid; justify-items: start; gap: 12px; margin-top: 22px; }
+.market-purchase-note { margin-top: 20px; color: #b9bdd0; }
 .market-mobile-filter, .market-drawer-backdrop { display: none; }
 @media (min-width: 1600px) { .market-cards { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 @media (max-width: 1150px) { .market-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
