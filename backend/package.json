@@ -11,7 +11,8 @@
     "start": "node dist/server.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
-    "seed:local": "node scripts/seed-local.cjs"
+    "seed:local": "node scripts/seed-local.cjs",
+    "seed:status": "node scripts/seed-status.cjs --local --verify-chain"
   },
   "keywords": [
     "nft",
