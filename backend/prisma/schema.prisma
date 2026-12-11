@@ -22,7 +22,12 @@ enum UserRole {
 
 model User {
   id           String        @id @default(uuid())
-  walletAddress String       @unique
+  walletAddress String?      @unique
+  walletLinkedAt DateTime?
+  email         String?      @unique
+  emailVerifiedAt DateTime?
+  passwordHash  String?
+  accountStatus String       @default("ACTIVE")
   username     String?
   bio          String?
   avatarUrl    String?
@@ -35,7 +40,21 @@ model User {
   soldTransactions Transaction[] @relation("SellerTransactions")
   boughtTransactions Transaction[] @relation("BuyerTransactions")
   refreshTokens RefreshToken[]
+  authTokens AuthToken[]
   collections  Collection[]
+}
+
+model AuthToken {
+  id        String    @id @default(uuid())
+  tokenHash String    @unique
+  purpose   String
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, purpose, expiresAt])
 }
 
 model RefreshToken {
