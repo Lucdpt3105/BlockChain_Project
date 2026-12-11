@@ -236,9 +236,8 @@ summary { cursor: pointer; min-height: 44px; padding: 12px 0; }
 .auth-form-row a, .auth-switch a { color: #a8b9ff; }
 .auth-check { display: flex; gap: 10px; align-items: center; color: #c8c8d8; font-size: 13px; font-weight: 400 !important; line-height: 1.5; }
 .auth-check input { flex: 0 0 auto; width: 16px; height: 16px; margin: 0; accent-color: #2c50e6; }
-.auth-strength { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
-.auth-strength span { height: 3px; background: #464659; }
-.auth-strength span.is-active { background: #9facff; }
+.auth-fields .auth-check input[type="checkbox"] { appearance: auto; box-sizing: border-box; display: inline-block; flex: 0 0 18px; width: 18px; min-width: 18px; max-width: 18px; height: 18px; min-height: 18px; max-height: 18px; padding: 0; margin: 0; border: 1px solid #777b91; border-radius: 3px; background: transparent; accent-color: #2c50e6; vertical-align: middle; }
+.auth-fields .auth-check input[type="checkbox"]:focus-visible { outline: 2px solid #a5b6ff; outline-offset: 3px; }
 .auth-hint { color: #a9aabe; font-size: 12px; }
 .auth-submit { width: 100%; min-height: 58px; border: 0; border-radius: 12px; background: #2c50e6; color: #fff; font-weight: 700; font-size: 16px; margin-top: 6px; }
 .auth-submit:hover:not(:disabled) { background: #4264f4; }
