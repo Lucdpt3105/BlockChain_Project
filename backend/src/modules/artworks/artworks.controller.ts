@@ -8,6 +8,8 @@ import { ethers } from "ethers";
 import fs from "fs";
 import { getArtNFTContract, getArtMarketplaceContract } from "../../config/blockchain";
 import { verifiedReceipt, parsedEvents, reconcileArtwork } from "./chainSync";
+import { readArtworkAttributes } from "./metadataReader";
+import { ArtNFTConfig } from "../../config/blockchain";
 
 export class ArtworksController {
   static async mine(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -264,6 +266,10 @@ export class ArtworksController {
           owner: {
             select: { id: true, walletAddress: true, username: true, avatarUrl: true },
           },
+          collection: { select: { id: true, name: true } },
+          category: { select: { id: true, name: true } },
+          seedRun: { select: { chainId: true, nftAddress: true } },
+          seedOperations: { where: { kind: { in: ["MINT", "LIST", "BUY", "TRANSFER", "PRICE_UPDATE", "CANCEL"] } }, orderBy: { createdAt: "desc" }, select: { kind: true, txHash: true, blockNumber: true, price: true, fromAddress: true, toAddress: true, createdAt: true } },
           transactions: {
             orderBy: { createdAt: "desc" },
             include: {
@@ -279,7 +285,17 @@ export class ArtworksController {
         return;
       }
 
-      res.status(200).json({ success: true, artwork });
+      const attributes = await readArtworkAttributes(artwork.metadataIpfsCid);
+      const operationHashes = new Set(artwork.seedOperations.map(item => item.txHash));
+      const history = [
+        ...artwork.seedOperations.map(item => ({ kind: item.kind, txHash: item.txHash, blockNumber: item.blockNumber, price: item.price, fromAddress: item.fromAddress, toAddress: item.toAddress, createdAt: item.createdAt })),
+        ...artwork.transactions.filter(item => !operationHashes.has(item.txHash)).map(item => ({ kind: "BUY", txHash: item.txHash, blockNumber: item.blockNumber, price: item.price, fromAddress: item.seller.walletAddress, toAddress: item.buyer.walletAddress, createdAt: item.createdAt })),
+      ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      res.status(200).json({ success: true, artwork: {
+        ...artwork, attributes, history,
+        blockchain: { chainId: artwork.seedRun?.chainId || Number(process.env.CHAIN_ID || ArtNFTConfig.chainId || 31337), contractAddress: artwork.seedRun?.nftAddress || process.env.NFT_CONTRACT_ADDRESS || ArtNFTConfig.address,
+          mintTxHash: artwork.seedOperations.find(item => item.kind === "MINT")?.txHash || null },
+      } });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
