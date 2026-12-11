@@ -54,13 +54,23 @@ export class CollectionsController {
     }
   }
 
-  static async list(_req: Request, res: Response): Promise<void> {
+  static async list(req: Request, res: Response): Promise<void> {
     try {
-      const collections = await prisma.collection.findMany({
-        orderBy: { createdAt: "desc" },
-        include: { owner: { select: { walletAddress: true, username: true } }, _count: { select: { artworks: true } } },
+      const page = Math.max(1, Math.min(10000, Number(req.query.page) || 1));
+      const limit = Math.max(1, Math.min(40, Number(req.query.limit) || 12));
+      const search = typeof req.query.search === "string" ? req.query.search.trim().slice(0, 100) : "";
+      const where = search ? { OR: [{ name: { contains: search, mode: "insensitive" as const } }, { owner: { username: { contains: search, mode: "insensitive" as const } } }] } : {};
+      const [total, rows] = await Promise.all([
+        prisma.collection.count({ where }),
+        prisma.collection.findMany({ where, skip: (page - 1) * limit, take: limit, orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+          include: { owner: { select: { walletAddress: true, username: true, avatarUrl: true } }, artworks: { where: { tokenId: { not: null } }, select: { thumbnailUrl: true, price: true, status: true }, orderBy: { createdAt: "desc" } } } }),
+      ]);
+      const collections = rows.map(({ artworks, ...collection }) => {
+        const prices = artworks.filter(item => item.status === "LISTED").map(item => item.price);
+        const floorPrice = prices.reduce((floor, price) => floor === null || price.lessThan(floor) ? price : floor, null as typeof prices[number] | null);
+        return { ...collection, coverImage: artworks[0]?.thumbnailUrl || null, artworkCount: artworks.length, floorPrice };
       });
-      res.json({ success: true, count: collections.length, collections });
+      res.json({ success: true, count: collections.length, total, page, limit, pages: Math.max(1, Math.ceil(total / limit)), collections });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
@@ -72,7 +82,7 @@ export class CollectionsController {
         where: { id: req.params.id },
         include: {
           owner: { select: { walletAddress: true, username: true } },
-          artworks: { orderBy: { createdAt: "desc" }, select: { id: true, title: true, thumbnailUrl: true, tokenId: true, status: true } },
+          artworks: { where: { tokenId: { not: null } }, orderBy: { createdAt: "desc" }, select: { id: true, title: true, thumbnailUrl: true, tokenId: true, status: true, price: true } },
         },
       });
       if (!collection) { res.status(404).json({ error: "Không tìm thấy bộ sưu tập." }); return; }
