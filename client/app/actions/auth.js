@@ -26,15 +26,17 @@ async function backend(path, body, authorization) {
   } catch { return { success: false, error: "Không kết nối được máy chủ. Hãy thử lại." }; }
 }
 
-async function saveRefreshCookie(refreshToken) {
+async function saveRefreshCookie(refreshToken, remember = true) {
   const jar = await cookies();
   jar.set("artmarket_refresh", refreshToken, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    maxAge: 7 * 24 * 60 * 60,
+    ...(remember ? { maxAge: 7 * 24 * 60 * 60 } : {}),
   });
+  if (remember) jar.set("artmarket_remember", "1", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 7 * 24 * 60 * 60 });
+  else jar.delete("artmarket_remember");
 }
 
 export async function verifyWalletSignature(input) {
@@ -73,7 +75,7 @@ export async function refreshWalletSession() {
       jar.delete("artmarket_refresh");
       return { success: false, error: data.error };
     }
-    await saveRefreshCookie(data.refreshToken);
+    await saveRefreshCookie(data.refreshToken, jar.has("artmarket_remember"));
     return { success: true, token: data.token, user: data.user };
   } catch {
     return { success: false, error: "Không làm mới được phiên đăng nhập." };
@@ -87,11 +89,11 @@ export async function registerEmail(input) {
 }
 
 export async function loginEmail(input) {
-  const parsed = z.object({ email: emailSchema, password: z.string().min(1).max(128) }).safeParse(input);
+  const parsed = z.object({ email: emailSchema, password: z.string().min(1).max(128), remember: z.boolean().optional() }).safeParse(input);
   if (!parsed.success) return { success: false, error: "Email hoặc mật khẩu không hợp lệ." };
-  const result = await backend("/email/login", parsed.data);
+  const result = await backend("/email/login", { email: parsed.data.email, password: parsed.data.password });
   if (result.success) {
-    await saveRefreshCookie(result.refreshToken);
+    await saveRefreshCookie(result.refreshToken, parsed.data.remember === true);
     return { success: true, token: result.token, user: result.user };
   }
   return result;
@@ -156,6 +158,7 @@ export async function logoutAccount() {
   const jar = await cookies();
   const refreshToken = jar.get("artmarket_refresh")?.value;
   jar.delete("artmarket_refresh");
+  jar.delete("artmarket_remember");
   if (refreshToken) await backend("/logout", { refreshToken });
   return { success: true };
 }
