@@ -10,7 +10,6 @@ const WalletSignatureSchema = z.object({
   username: z.string().trim().min(3).max(40).optional(),
 });
 const emailSchema = z.string().trim().email().max(254).transform(value => value.toLowerCase());
-const passwordSchema = z.string().min(8).max(128).regex(/[a-z]/i).regex(/\d/);
 
 const backendOrigin = (process.env.BACKEND_API_URL || "http://127.0.0.1:4002").replace(/\/$/, "");
 
@@ -22,7 +21,7 @@ async function backend(path, body, authorization) {
       body: JSON.stringify(body),
     });
     const data = await response.json().catch(() => ({}));
-    return response.ok ? data : { success: false, error: data.error || "Không thể xử lý yêu cầu." };
+    return response.ok ? data : { success: false, ...data, error: data.error || "Không thể xử lý yêu cầu." };
   } catch { return { success: false, error: "Không kết nối được máy chủ. Hãy thử lại." }; }
 }
 
@@ -82,16 +81,10 @@ export async function refreshWalletSession() {
   }
 }
 
-export async function registerEmail(input) {
-  const parsed = z.object({ username: z.string().trim().min(3).max(40), email: emailSchema, password: passwordSchema }).safeParse(input);
-  if (!parsed.success) return { success: false, error: "Thông tin đăng ký không hợp lệ." };
-  return backend("/email/register", parsed.data);
-}
-
-export async function loginEmail(input) {
+export async function loginLegacyEmail(input) {
   const parsed = z.object({ email: emailSchema, password: z.string().min(1).max(128), remember: z.boolean().optional() }).safeParse(input);
   if (!parsed.success) return { success: false, error: "Email hoặc mật khẩu không hợp lệ." };
-  const result = await backend("/email/login", { email: parsed.data.email, password: parsed.data.password });
+  const result = await backend("/legacy/login", { email: parsed.data.email, password: parsed.data.password });
   if (result.success) {
     await saveRefreshCookie(result.refreshToken, parsed.data.remember === true);
     return { success: true, token: result.token, user: result.user };
@@ -99,24 +92,15 @@ export async function loginEmail(input) {
   return result;
 }
 
-export async function verifyEmailToken(token) {
-  const parsed = z.string().min(40).max(100).safeParse(token);
-  return parsed.success ? backend("/email/verify", { token: parsed.data }) : { success: false, error: "Liên kết xác thực không hợp lệ." };
-}
-
-export async function resendEmailVerification(email) {
-  const parsed = emailSchema.safeParse(email);
-  return parsed.success ? backend("/email/resend", { email: parsed.data }) : { success: false, error: "Email không hợp lệ." };
-}
-
-export async function requestPasswordReset(email) {
-  const parsed = emailSchema.safeParse(email);
-  return parsed.success ? backend("/email/forgot-password", { email: parsed.data }) : { success: false, error: "Email không hợp lệ." };
-}
-
-export async function resetPassword(input) {
-  const parsed = z.object({ token: z.string().min(40).max(100), password: passwordSchema }).safeParse(input);
-  return parsed.success ? backend("/email/reset-password", parsed.data) : { success: false, error: "Liên kết hoặc mật khẩu không hợp lệ." };
+export async function exchangeFirebase(input) {
+  const parsed = z.object({ idToken: z.string().min(100).max(10_000), intent: z.enum(["login", "register"]), username: z.string().trim().min(3).max(40).optional(), remember: z.boolean().optional() }).safeParse(input);
+  if (!parsed.success) return { success: false, error: "Thông tin Firebase không hợp lệ." };
+  const result = await backend("/firebase/exchange", parsed.data);
+  if (result.success) {
+    await saveRefreshCookie(result.refreshToken, parsed.data.remember === true);
+    return { success: true, token: result.token, user: result.user };
+  }
+  return result;
 }
 
 async function accessFromCookie() {
@@ -124,20 +108,11 @@ async function accessFromCookie() {
   return refreshed.success ? refreshed.token : null;
 }
 
-export async function addAccountEmail(email) {
-  const parsed = emailSchema.safeParse(email);
-  if (!parsed.success) return { success: false, error: "Email không hợp lệ." };
+export async function linkFirebaseIdentity(idToken) {
+  const parsed = z.string().min(100).max(10_000).safeParse(idToken);
+  if (!parsed.success) return { success: false, error: "Firebase ID token không hợp lệ." };
   const token = await accessFromCookie();
-  return token ? backend("/email/add", { email: parsed.data }, token) : { success: false, error: "Hãy đăng nhập lại." };
-}
-
-export async function changeAccountPassword(input) {
-  const parsed = z.object({ currentPassword: z.string().max(128).optional(), password: passwordSchema }).safeParse(input);
-  if (!parsed.success) return { success: false, error: "Mật khẩu mới không hợp lệ." };
-  const token = await accessFromCookie();
-  const result = token ? await backend("/email/change-password", parsed.data, token) : { success: false, error: "Hãy đăng nhập lại." };
-  if (result.success) (await cookies()).delete("artmarket_refresh");
-  return result;
+  return token ? backend("/firebase/link", { idToken: parsed.data }, token) : { success: false, error: "Hãy đăng nhập lại." };
 }
 
 export async function linkWalletSignature(input) {

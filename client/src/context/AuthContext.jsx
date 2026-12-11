@@ -1,7 +1,8 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { loginEmail, logoutAccount, refreshWalletSession } from "../../app/actions/auth";
+import { exchangeFirebase, loginLegacyEmail, logoutAccount, refreshWalletSession } from "../../app/actions/auth";
+import { signOutFirebase } from "../utils/firebaseAuth";
 
 const AuthContext = createContext(null);
 
@@ -41,8 +42,20 @@ export function AuthProvider({ children }) {
     return result.token;
   }, [refresh]);
 
-  const signInEmail = useCallback(async (input) => {
-    const result = await loginEmail(input);
+  const signInFirebase = useCallback(async (user, intent, username, remember) => {
+    const result = await exchangeFirebase({ idToken: await user.getIdToken(true), intent, username, remember });
+    if (!result.success) {
+      const error = new Error(result.error || "Không thể đăng nhập.");
+      error.requiresRegistration = result.requiresRegistration;
+      error.code = result.code;
+      throw error;
+    }
+    acceptSession(result);
+    return result.user;
+  }, [acceptSession]);
+
+  const signInLegacy = useCallback(async (input) => {
+    const result = await loginLegacyEmail(input);
     if (!result.success) throw new Error(result.error || "Không thể đăng nhập.");
     acceptSession(result);
     return result.user;
@@ -51,13 +64,14 @@ export function AuthProvider({ children }) {
   const signOut = useCallback(async () => {
     version.current += 1;
     await logoutAccount();
+    try { await signOutFirebase(); } catch { /* Firebase may not be configured for wallet-only sessions. */ }
     access.current = null;
     setUser(null);
     setStatus("guest");
   }, []);
 
-  const value = useMemo(() => ({ user, status, acceptSession, setUser, getAccessToken, signInEmail, signOut, refresh }),
-    [user, status, acceptSession, getAccessToken, signInEmail, signOut, refresh]);
+  const value = useMemo(() => ({ user, status, acceptSession, setUser, getAccessToken, signInFirebase, signInLegacy, signOut, refresh }),
+    [user, status, acceptSession, getAccessToken, signInFirebase, signInLegacy, signOut, refresh]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

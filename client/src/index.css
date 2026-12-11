@@ -245,6 +245,8 @@ summary { cursor: pointer; min-height: 44px; padding: 12px 0; }
 .auth-divider::before, .auth-divider::after { content: ""; height: 1px; flex: 1; background: #424252; }
 .auth-wallet-button { width: 100%; min-height: 58px; border: 1px solid #484858; border-radius: 12px; background: #121219; display: flex; justify-content: center; align-items: center; gap: 10px; font-weight: 600; }
 .auth-wallet-button:hover:not(:disabled) { border-color: #9facff; background: #1d2034; }
+.auth-facebook-button { margin-top: 12px; }
+.auth-facebook-mark { display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 25px; border-radius: 50%; background: #1877f2; color: white; font: 700 22px Arial, sans-serif; }
 .auth-switch { color: #b6b6c9; text-align: center; font-size: 13px; margin-top: 18px; }
 .auth-footer { min-height: 60px; border-top: 1px solid #3a3a49; display: flex; justify-content: space-between; align-items: center; color: #9293af; font-size: 12px; }
 .auth-error { padding: 12px 14px; border-radius: 8px; background: #4f262b; color: #ffc2c2; font-size: 13px; }
