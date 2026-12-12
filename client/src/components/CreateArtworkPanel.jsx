@@ -15,7 +15,7 @@ export function CreateArtworkPanel({ canTransact, currentAccount, isLoading, onC
   const [declaration, setDeclaration] = useState(false), [evidence, setEvidence] = useState(null), [evidenceType, setEvidenceType] = useState("SOURCE_FILE");
   const [approved, setApproved] = useState(null);
   useEffect(() => { api("/artworks/categories").then(data => setCategories(data.categories || [])).catch(() => {}); getAccessToken().then(token => api("/collections/mine", { token })).then(data => setCollections(data.collections || [])).catch(() => {}); }, [getAccessToken]);
-  useEffect(() => { const id = new URLSearchParams(window.location.search).get("verification"); if (!id) return; getAccessToken().then(token => api(`/artworks/verifications/${id}`, { token })).then(data => { if (data.verification?.status === "APPROVED") setApproved(data.verification); }).catch(() => {}); }, [getAccessToken]);
+  useEffect(() => { const id = new URLSearchParams(window.location.search).get("verification"); if (!id) return; getAccessToken().then(token => api(`/artworks/verifications/${id}`, { token })).then(data => { const v = data.verification; if (v?.status === "APPROVED" || (v?.status === "PASSED" && new Date(v.expiresAt) > new Date())) setApproved(v); }).catch(() => {}); }, [getAccessToken]);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
   async function choose(next) {
     const current = ++sequence.current; setVerification(null); setError(""); setFile(null);

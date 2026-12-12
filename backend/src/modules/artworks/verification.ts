@@ -49,10 +49,10 @@ export async function verifyUpload(filePath: string, userId: string, originalNam
   return verification;
 }
 
-export async function publicVerification(verification: { id: string; verificationStatus: VerificationStatus; verificationResult: VerificationResult; checkedAt: Date; sha256: string; matches: { matchedArtworkId: string; similarity: number; matchType: VerificationResult }[] }) {
+export async function publicVerification(verification: { id: string; verificationStatus: VerificationStatus; verificationResult: VerificationResult; checkedAt: Date; expiresAt: Date; sha256: string; matches: { matchedArtworkId: string; similarity: number; matchType: VerificationResult }[] }) {
   const ids = verification.matches.map(item => item.matchedArtworkId);
   const artworks = await prisma.artwork.findMany({ where: { id: { in: ids }, tokenId: { not: null } }, select: { id: true, title: true, thumbnailUrl: true, tokenId: true, artist: { select: { username: true } } } });
-  return { id: verification.id, status: verification.verificationStatus, result: verification.verificationResult, checkedAt: verification.checkedAt, sha256: verification.sha256, matches: verification.matches.flatMap(item => { const artwork = artworks.find(a => a.id === item.matchedArtworkId); return artwork ? [{ artwork, similarity: item.similarity, matchType: item.matchType }] : []; }) };
+  return { id: verification.id, status: verification.verificationStatus, result: verification.verificationResult, checkedAt: verification.checkedAt, expiresAt: verification.expiresAt, sha256: verification.sha256, matches: verification.matches.flatMap(item => { const artwork = artworks.find(a => a.id === item.matchedArtworkId); return artwork ? [{ artwork, similarity: item.similarity, matchType: item.matchType }] : []; }) };
 }
 
 export async function cleanExpiredUploads() {

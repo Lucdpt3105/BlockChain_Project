@@ -39,8 +39,8 @@ export class VerificationController {
   }
 
   static async mine(req: AuthenticatedRequest, res: Response) {
-    const items = await prisma.artworkVerification.findMany({ where: { userId: req.user!.userId }, orderBy: { createdAt: "desc" }, select: { id: true, artworkId: true, verificationStatus: true, verificationResult: true, checkedAt: true } });
-    res.json({ verifications: items });
+    const items = await prisma.artworkVerification.findMany({ where: { userId: req.user!.userId }, orderBy: { createdAt: "desc" }, select: { id: true, artworkId: true, verificationStatus: true, verificationResult: true, checkedAt: true, expiresAt: true, originalName: true, tempPath: true } });
+    res.json({ verifications: items.map(({ tempPath, ...item }) => ({ ...item, hasPrivatePreview: Boolean(tempPath) })) });
   }
 
   static async evidence(req: AuthenticatedRequest, res: Response) {
