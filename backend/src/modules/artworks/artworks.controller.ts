@@ -10,7 +10,7 @@ import { getArtNFTContract, getArtMarketplaceContract, provider } from "../../co
 import { verifiedReceipt, parsedEvents, reconcileArtwork } from "./chainSync";
 import { readArtworkAttributes } from "./metadataReader";
 import { ArtNFTConfig } from "../../config/blockchain";
-import { fingerprint, ALGORITHM_VERSION, DECLARATION_TEXT, isPotentialMatch } from "./verification";
+import { fingerprint, ALGORITHM_VERSION, DECLARATION_TEXT, isPotentialMatch, isMintEligible } from "./verification";
 import { VerificationStatus } from "@prisma/client";
 
 export class ArtworksController {
@@ -20,7 +20,7 @@ export class ArtworksController {
   }
   static async mine(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
-      const artworks = await prisma.artwork.findMany({ where: { OR: [{ ownerId: req.user!.userId }, { artistId: req.user!.userId }] }, orderBy: { createdAt: "desc" }, include: { owner: { select: { id: true, walletAddress: true, username: true } }, artist: { select: { id: true, walletAddress: true, username: true } }, verifications: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true, verificationStatus: true, verificationResult: true, checkedAt: true } } } });
+      const artworks = await prisma.artwork.findMany({ where: { OR: [{ ownerId: req.user!.userId }, { artistId: req.user!.userId }] }, orderBy: { createdAt: "desc" }, include: { owner: { select: { id: true, walletAddress: true, username: true } }, artist: { select: { id: true, walletAddress: true, username: true } }, verifications: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true, verificationStatus: true, verificationResult: true, contentModerationStatus: true, checkedAt: true } } } });
       res.json({ success: true, count: artworks.length, artworks });
     } catch { res.status(500).json({ error: "Không tải được NFT của bạn." }); }
   }
@@ -51,7 +51,7 @@ export class ArtworksController {
 
       const { title, description, price, verificationId, declaration, categoryId, collectionId } = req.body;
       const verification = typeof verificationId === "string" ? await prisma.artworkVerification.findFirst({ where: { id: verificationId, userId: req.user.userId, artworkId: null } }) : null;
-      if (!verification || (verification.verificationStatus !== VerificationStatus.PASSED && verification.verificationStatus !== VerificationStatus.APPROVED) || (verification.verificationStatus === VerificationStatus.PASSED && verification.expiresAt < new Date()) || declaration !== "true") { res.status(403).json({ error: "Tác phẩm cần kết quả kiểm tra hợp lệ và cam kết quyền sử dụng." }); return; }
+      if (!verification || !isMintEligible(verification) || (verification.verificationStatus === VerificationStatus.PASSED && verification.expiresAt < new Date()) || declaration !== "true") { res.status(403).json({ error: "Tác phẩm cần vượt qua kiểm tra trùng lặp và nội dung hoặc được quản trị viên phê duyệt." }); return; }
       const fresh = await fingerprint(req.file.path);
       if (fresh.sha256 !== verification.sha256 || fresh.pHash !== verification.pHash || verification.algorithmVersion !== ALGORITHM_VERSION) { res.status(409).json({ error: "Ảnh đã thay đổi. Hãy kiểm tra lại tác phẩm." }); return; }
       if (verification.verificationStatus !== VerificationStatus.APPROVED) {
@@ -186,7 +186,7 @@ export class ArtworksController {
       const artwork = await prisma.artwork.findUnique({ where: { id } });
       if (!artwork || artwork.artistId !== req.user?.userId) { res.status(403).json({ error: "Không có quyền xác nhận tác phẩm." }); return; }
       const verification = await prisma.artworkVerification.findUnique({ where: { artworkId: artwork.id } });
-      if (verification && (verification.verificationStatus !== VerificationStatus.PASSED && verification.verificationStatus !== VerificationStatus.APPROVED || !verification.declaredAt)) { res.status(403).json({ error: "Tác phẩm chưa được phép mint." }); return; }
+      if (verification && (verification.moderationSha256 ? !isMintEligible(verification) : verification.verificationStatus !== VerificationStatus.PASSED && verification.verificationStatus !== VerificationStatus.APPROVED) || verification && !verification.declaredAt) { res.status(403).json({ error: "Tác phẩm chưa được phép mint." }); return; }
       const nft = getArtNFTContract();
       const receipt = await verifiedReceipt(req.body.txHash, String(nft.target));
       if (receipt.from.toLowerCase() !== req.user.walletAddress) throw new Error("Giao dịch không thuộc ví đang đăng nhập.");
@@ -314,7 +314,7 @@ export class ArtworksController {
               buyer: { select: { walletAddress: true, username: true } },
             },
           },
-          verifications: { select: { verificationStatus: true, verificationResult: true, checkedAt: true }, take: 1, orderBy: { createdAt: "desc" } },
+          verifications: { select: { verificationStatus: true, verificationResult: true, contentModerationStatus: true, checkedAt: true }, take: 1, orderBy: { createdAt: "desc" } },
         },
       });
 

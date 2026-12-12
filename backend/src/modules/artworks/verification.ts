@@ -4,7 +4,8 @@ import path from "path";
 import { spawn } from "child_process";
 import sharp from "sharp";
 import { prisma } from "../../config/prisma";
-import { VerificationResult, VerificationStatus } from "@prisma/client";
+import { ContentModerationStatus, VerificationResult, VerificationStatus } from "@prisma/client";
+import { moderateContent } from "./contentModeration";
 
 export const ALGORITHM_VERSION = "imagehash-phash-8-exif-v1";
 export const DECLARATION_TEXT = "Tôi xác nhận có quyền hợp pháp để phát hành NFT cho tác phẩm này.";
@@ -40,19 +41,38 @@ export function distance(a: string, b: string) {
 }
 export function isPotentialMatch(a: string, b: string) { return distance(a, b) <= warning; }
 
+export function isMintEligible(verification: { verificationStatus: VerificationStatus; contentModerationStatus: ContentModerationStatus; sha256: string; moderationSha256: string | null; moderationReviewedAt: Date | null; moderationCheckedAt: Date | null }) {
+  if (!verification.moderationCheckedAt || verification.moderationSha256 !== verification.sha256) return false;
+  if (verification.contentModerationStatus === ContentModerationStatus.PASSED) return verification.verificationStatus === VerificationStatus.PASSED || verification.verificationStatus === VerificationStatus.APPROVED;
+  if (verification.contentModerationStatus === ContentModerationStatus.FLAGGED || verification.contentModerationStatus === ContentModerationStatus.BLOCKED) return verification.verificationStatus === VerificationStatus.APPROVED && Boolean(verification.moderationReviewedAt);
+  return false;
+}
+
 export async function verifyUpload(filePath: string, userId: string, originalName: string) {
   const fp = await fingerprint(filePath);
   const existing = await prisma.artworkFingerprint.findMany({ where: { algorithmVersion: ALGORITHM_VERSION }, select: { artworkId: true, sha256: true, pHash: true } });
   const ranked = existing.map(item => ({ ...item, hammingDistance: distance(fp.pHash, item.pHash), exact: item.sha256 === fp.sha256 })).filter(item => item.exact || item.hammingDistance <= warning).sort((a,b) => Number(b.exact) - Number(a.exact) || a.hammingDistance - b.hammingDistance).slice(0,5);
   const result = ranked.some(item => item.exact) ? VerificationResult.EXACT_DUPLICATE : ranked.some(item => item.hammingDistance <= high) ? VerificationResult.HIGH_SIMILARITY : ranked.length ? VerificationResult.POTENTIAL_DUPLICATE : VerificationResult.PASSED;
-  const verification = await prisma.artworkVerification.create({ data: { userId, sha256: fp.sha256, pHash: fp.pHash, algorithmVersion: ALGORITHM_VERSION, verificationStatus: result === VerificationResult.PASSED ? VerificationStatus.PASSED : VerificationStatus.REVIEW_REQUIRED, verificationResult: result, tempPath: filePath, originalName, expiresAt: new Date(Date.now() + ttl), matches: { create: ranked.map(item => ({ matchedArtworkId: item.artworkId, matchType: item.exact ? VerificationResult.EXACT_DUPLICATE : item.hammingDistance <= high ? VerificationResult.HIGH_SIMILARITY : VerificationResult.POTENTIAL_DUPLICATE, hammingDistance: item.hammingDistance, similarity: (1 - item.hammingDistance / 64) * 100 })) } }, include: { matches: true } });
+  const moderation = await moderateContent(await fs.promises.readFile(filePath));
+  const verificationStatus = moderation.status === ContentModerationStatus.FAILED ? VerificationStatus.FAILED : result === VerificationResult.PASSED && moderation.status === ContentModerationStatus.PASSED ? VerificationStatus.PASSED : VerificationStatus.REVIEW_REQUIRED;
+  const verification = await prisma.artworkVerification.create({ data: {
+    userId, sha256: fp.sha256, pHash: fp.pHash, algorithmVersion: ALGORITHM_VERSION, verificationStatus, verificationResult: result,
+    contentModerationStatus: moderation.status, drawingScore: moderation.scores?.Drawing, neutralScore: moderation.scores?.Neutral,
+    sexyScore: moderation.scores?.Sexy, hentaiScore: moderation.scores?.Hentai, pornScore: moderation.scores?.Porn,
+    explicitScore: moderation.explicitScore, moderationModelName: moderation.modelName, moderationModelVersion: moderation.modelVersion,
+    moderationPolicyVersion: moderation.policyVersion, moderationSha256: fp.sha256, moderationReason: moderation.reason,
+    moderationCheckedAt: moderation.checkedAt, tempPath: filePath, originalName, expiresAt: new Date(Date.now() + ttl),
+    matches: { create: ranked.map(item => ({ matchedArtworkId: item.artworkId, matchType: item.exact ? VerificationResult.EXACT_DUPLICATE : item.hammingDistance <= high ? VerificationResult.HIGH_SIMILARITY : VerificationResult.POTENTIAL_DUPLICATE, hammingDistance: item.hammingDistance, similarity: (1 - item.hammingDistance / 64) * 100 })) }
+  }, include: { matches: true } });
   return verification;
 }
 
-export async function publicVerification(verification: { id: string; verificationStatus: VerificationStatus; verificationResult: VerificationResult; checkedAt: Date; expiresAt: Date; sha256: string; matches: { matchedArtworkId: string; similarity: number; matchType: VerificationResult }[] }) {
+export async function publicVerification(verification: { id: string; verificationStatus: VerificationStatus; verificationResult: VerificationResult; checkedAt: Date; expiresAt: Date; sha256: string; pHash: string; contentModerationStatus: ContentModerationStatus; moderationReason: string | null; moderationCheckedAt: Date | null; moderationModelName: string | null; moderationPolicyVersion: string | null; matches: { matchedArtworkId: string; similarity: number; matchType: VerificationResult }[] }) {
   const ids = verification.matches.map(item => item.matchedArtworkId);
   const artworks = await prisma.artwork.findMany({ where: { id: { in: ids }, tokenId: { not: null } }, select: { id: true, title: true, thumbnailUrl: true, tokenId: true, artist: { select: { username: true } } } });
-  return { id: verification.id, status: verification.verificationStatus, result: verification.verificationResult, checkedAt: verification.checkedAt, expiresAt: verification.expiresAt, sha256: verification.sha256, matches: verification.matches.flatMap(item => { const artwork = artworks.find(a => a.id === item.matchedArtworkId); return artwork ? [{ artwork, similarity: item.similarity, matchType: item.matchType }] : []; }) };
+  return { id: verification.id, status: verification.verificationStatus, result: verification.verificationResult, checkedAt: verification.checkedAt, expiresAt: verification.expiresAt, sha256: verification.sha256, pHash: verification.pHash,
+    moderation: { status: verification.contentModerationStatus, reason: verification.moderationReason, checkedAt: verification.moderationCheckedAt, modelName: verification.moderationModelName, policyVersion: verification.moderationPolicyVersion },
+    matches: verification.matches.flatMap(item => { const artwork = artworks.find(a => a.id === item.matchedArtworkId); return artwork ? [{ artwork, similarity: item.similarity, matchType: item.matchType }] : []; }) };
 }
 
 export async function cleanExpiredUploads() {

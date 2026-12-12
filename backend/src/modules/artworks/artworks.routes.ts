@@ -25,6 +25,7 @@ router.post("/verifications/:id/review-request", authMiddleware as any, Verifica
 router.post("/verifications/:id/evidence", authMiddleware as any, multer({ dest: path.resolve(process.cwd(), "private-uploads", "temp"), limits: { fileSize: 10 * 1024 * 1024 }, fileFilter: (_r, file, cb) => cb(null, ["image/png", "image/jpeg", "application/pdf", "image/webp"].includes(file.mimetype)) }).single("file"), VerificationController.evidence as any);
 router.post("/verifications/:id/review", authMiddleware as any, requireRoles(UserRole.ADMIN) as any, VerificationController.review as any);
 router.get("/verifications/admin/queue", authMiddleware as any, requireRoles(UserRole.ADMIN) as any, VerificationController.queue as any);
+router.get("/verifications/admin/:id", authMiddleware as any, requireRoles(UserRole.ADMIN) as any, VerificationController.adminDetail as any);
 router.get("/verifications/:id/evidence/:evidenceId", authMiddleware as any, VerificationController.downloadEvidence as any);
 
 // Chi tiết tác phẩm (Công khai)

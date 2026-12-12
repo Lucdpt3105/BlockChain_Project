@@ -26,7 +26,7 @@ export class VerificationController {
   }
 
   static async preview(req: AuthenticatedRequest, res: Response) {
-    const item = await own(req.params.id, req.user!.userId);
+    const item = req.user!.role === "ADMIN" ? await prisma.artworkVerification.findUnique({ where: { id: req.params.id } }) : await own(req.params.id, req.user!.userId);
     if (!item?.tempPath) { res.status(404).json({ error: "Ảnh xem trước đã hết hạn." }); return; }
     const header = Buffer.alloc(12);
     try {
@@ -39,7 +39,7 @@ export class VerificationController {
   }
 
   static async mine(req: AuthenticatedRequest, res: Response) {
-    const items = await prisma.artworkVerification.findMany({ where: { userId: req.user!.userId }, orderBy: { createdAt: "desc" }, select: { id: true, artworkId: true, verificationStatus: true, verificationResult: true, checkedAt: true, expiresAt: true, originalName: true, tempPath: true } });
+    const items = await prisma.artworkVerification.findMany({ where: { userId: req.user!.userId }, orderBy: { createdAt: "desc" }, select: { id: true, artworkId: true, verificationStatus: true, verificationResult: true, contentModerationStatus: true, checkedAt: true, expiresAt: true, originalName: true, tempPath: true } });
     res.json({ verifications: items.map(({ tempPath, ...item }) => ({ ...item, hasPrivatePreview: Boolean(tempPath) })) });
   }
 
@@ -76,13 +76,27 @@ export class VerificationController {
     if (!status || !reason) { res.status(400).json({ error: "Cần quyết định và lý do kiểm duyệt." }); return; }
     const item = await prisma.artworkVerification.findUnique({ where: { id: req.params.id } });
     if (!item || item.verificationStatus !== VerificationStatus.REVIEW_REQUIRED || !item.declaredAt) { res.status(400).json({ error: "Hồ sơ chưa sẵn sàng kiểm duyệt." }); return; }
-    await prisma.artworkVerification.update({ where: { id: item.id }, data: { verificationStatus: status, reviewedById: req.user!.userId, reviewReason: reason, reviewedAt: new Date() } });
+    if (item.moderationSha256 !== item.sha256 || !["PASSED", "FLAGGED", "BLOCKED"].includes(item.contentModerationStatus)) { res.status(400).json({ error: "Ảnh chưa được AI kiểm duyệt thành công. Vui lòng kiểm tra lại ảnh." }); return; }
+    try { await prisma.$transaction(async tx => {
+      const now = new Date();
+      const claimed = await tx.artworkVerification.updateMany({ where: { id: item.id, verificationStatus: VerificationStatus.REVIEW_REQUIRED, declaredAt: { not: null } }, data: { verificationStatus: status, reviewedById: req.user!.userId, reviewReason: reason, reviewedAt: now, moderationReviewedById: req.user!.userId, moderationReviewedAt: now, moderationReviewNote: reason } });
+      if (claimed.count !== 1) throw new Error("Hồ sơ đã được xử lý.");
+      await tx.moderationDecision.create({ data: { verificationId: item.id, reviewerId: req.user!.userId, decision: status, reason } });
+    });
     res.json({ success: true, status });
+    } catch { res.status(409).json({ error: "Hồ sơ đã được xử lý hoặc không thể lưu quyết định." }); }
   }
 
   static async queue(_req: AuthenticatedRequest, res: Response) {
-    const items = await prisma.artworkVerification.findMany({ where: { verificationStatus: VerificationStatus.REVIEW_REQUIRED, declaredAt: { not: null } }, orderBy: { checkedAt: "asc" }, take: 100, select: { id: true, userId: true, artworkId: true, verificationResult: true, checkedAt: true, declaredAt: true, matches: { select: { matchedArtworkId: true, similarity: true } }, evidence: { select: { id: true, evidenceType: true, description: true, createdAt: true } } } });
+    const items = await prisma.artworkVerification.findMany({ where: { verificationStatus: VerificationStatus.REVIEW_REQUIRED, declaredAt: { not: null } }, orderBy: { checkedAt: "asc" }, take: 100, select: { id: true, userId: true, artworkId: true, verificationResult: true, contentModerationStatus: true, moderationReason: true, explicitScore: true, drawingScore: true, neutralScore: true, sexyScore: true, hentaiScore: true, pornScore: true, checkedAt: true, declaredAt: true, matches: { select: { matchedArtworkId: true, similarity: true } }, evidence: { select: { id: true, evidenceType: true, description: true, createdAt: true } } } });
     res.json({ verifications: items });
+  }
+
+  static async adminDetail(req: AuthenticatedRequest, res: Response) {
+    const item = await prisma.artworkVerification.findUnique({ where: { id: req.params.id }, include: { matches: { select: { matchedArtworkId: true, matchType: true, hammingDistance: true, similarity: true } }, evidence: { select: { id: true, evidenceType: true, description: true, createdAt: true } }, moderationDecisions: { orderBy: { createdAt: "desc" }, select: { decision: true, reason: true, createdAt: true, reviewerId: true } } } });
+    if (!item) { res.status(404).json({ error: "Không tìm thấy hồ sơ kiểm duyệt." }); return; }
+    const { tempPath, ...safe } = item;
+    res.json({ verification: { ...safe, hasPrivatePreview: Boolean(tempPath) } });
   }
 
   static async downloadEvidence(req: AuthenticatedRequest, res: Response) {

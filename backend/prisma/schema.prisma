@@ -47,6 +47,7 @@ model User {
   collections  Collection[]
   verifications ArtworkVerification[]
   evidence AuthorshipEvidence[]
+  moderationDecisions ModerationDecision[]
 }
 
 model AuthToken {
@@ -128,6 +129,15 @@ enum VerificationResult {
   FAILED
 }
 
+enum ContentModerationStatus {
+  NOT_CHECKED
+  PENDING
+  PASSED
+  FLAGGED
+  BLOCKED
+  FAILED
+}
+
 model ArtworkFingerprint {
   id String @id @default(uuid())
   artworkId String @unique
@@ -151,6 +161,22 @@ model ArtworkVerification {
   algorithmVersion String
   verificationStatus VerificationStatus
   verificationResult VerificationResult
+  contentModerationStatus ContentModerationStatus @default(NOT_CHECKED)
+  drawingScore Float?
+  neutralScore Float?
+  sexyScore Float?
+  hentaiScore Float?
+  pornScore Float?
+  explicitScore Float?
+  moderationModelName String?
+  moderationModelVersion String?
+  moderationPolicyVersion String?
+  moderationSha256 String? @db.Char(64)
+  moderationReason String?
+  moderationCheckedAt DateTime?
+  moderationReviewedById String?
+  moderationReviewedAt DateTime?
+  moderationReviewNote String?
   tempPath String?
   originalName String?
   checkedAt DateTime @default(now())
@@ -165,8 +191,24 @@ model ArtworkVerification {
   updatedAt DateTime @updatedAt
   matches VerificationMatch[]
   evidence AuthorshipEvidence[]
+  moderationDecisions ModerationDecision[]
   @@index([userId, createdAt])
   @@index([expiresAt])
+  @@index([contentModerationStatus, createdAt])
+  @@index([moderationSha256])
+}
+
+model ModerationDecision {
+  id String @id @default(uuid())
+  verificationId String
+  verification ArtworkVerification @relation(fields: [verificationId], references: [id], onDelete: Cascade)
+  reviewerId String
+  reviewer User @relation(fields: [reviewerId], references: [id])
+  decision VerificationStatus
+  reason String
+  createdAt DateTime @default(now())
+  @@index([verificationId, createdAt])
+  @@index([reviewerId])
 }
 
 model VerificationMatch {
