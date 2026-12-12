@@ -10,11 +10,17 @@ import { getArtNFTContract, getArtMarketplaceContract, provider } from "../../co
 import { verifiedReceipt, parsedEvents, reconcileArtwork } from "./chainSync";
 import { readArtworkAttributes } from "./metadataReader";
 import { ArtNFTConfig } from "../../config/blockchain";
+import { fingerprint, ALGORITHM_VERSION, DECLARATION_TEXT, isPotentialMatch } from "./verification";
+import { VerificationStatus } from "@prisma/client";
 
 export class ArtworksController {
+  static async categories(_req: any, res: Response): Promise<void> {
+    const categories = await prisma.category.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } });
+    res.json({ categories });
+  }
   static async mine(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
-      const artworks = await prisma.artwork.findMany({ where: { OR: [{ ownerId: req.user!.userId }, { artistId: req.user!.userId }] }, orderBy: { createdAt: "desc" }, include: { owner: { select: { id: true, walletAddress: true, username: true } }, artist: { select: { id: true, walletAddress: true, username: true } } } });
+      const artworks = await prisma.artwork.findMany({ where: { OR: [{ ownerId: req.user!.userId }, { artistId: req.user!.userId }] }, orderBy: { createdAt: "desc" }, include: { owner: { select: { id: true, walletAddress: true, username: true } }, artist: { select: { id: true, walletAddress: true, username: true } }, verifications: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true, verificationStatus: true, verificationResult: true, checkedAt: true } } } });
       res.json({ success: true, count: artworks.length, artworks });
     } catch { res.status(500).json({ error: "Không tải được NFT của bạn." }); }
   }
@@ -43,7 +49,15 @@ export class ArtworksController {
       }
       if (!req.user.walletAddress) { res.status(403).json({ error: "Hãy liên kết MetaMask trước khi tạo NFT." }); return; }
 
-      const { title, description, price } = req.body;
+      const { title, description, price, verificationId, declaration, categoryId, collectionId } = req.body;
+      const verification = typeof verificationId === "string" ? await prisma.artworkVerification.findFirst({ where: { id: verificationId, userId: req.user.userId, artworkId: null } }) : null;
+      if (!verification || (verification.verificationStatus !== VerificationStatus.PASSED && verification.verificationStatus !== VerificationStatus.APPROVED) || (verification.verificationStatus === VerificationStatus.PASSED && verification.expiresAt < new Date()) || declaration !== "true") { res.status(403).json({ error: "Tác phẩm cần kết quả kiểm tra hợp lệ và cam kết quyền sử dụng." }); return; }
+      const fresh = await fingerprint(req.file.path);
+      if (fresh.sha256 !== verification.sha256 || fresh.pHash !== verification.pHash || verification.algorithmVersion !== ALGORITHM_VERSION) { res.status(409).json({ error: "Ảnh đã thay đổi. Hãy kiểm tra lại tác phẩm." }); return; }
+      if (verification.verificationStatus !== VerificationStatus.APPROVED) {
+        const known = await prisma.artworkFingerprint.findMany({ where: { algorithmVersion: ALGORITHM_VERSION }, select: { sha256: true, pHash: true } });
+        if (known.some(item => item.sha256 === fresh.sha256 || isPotentialMatch(item.pHash, fresh.pHash))) { res.status(409).json({ error: "Đã xuất hiện tác phẩm trùng hoặc tương đồng. Hãy kiểm tra lại và gửi yêu cầu xem xét." }); return; }
+      }
 
       if (!title || !price) {
         res.status(400).json({ error: "Tiêu đề và giá bán là bắt buộc." });
@@ -55,6 +69,10 @@ export class ArtworksController {
         res.status(400).json({ error: "Giá bán phải là số dương lớn hơn 0 ETH." });
         return;
       }
+      const category = categoryId ? await prisma.category.findUnique({ where: { id: categoryId } }) : null;
+      const collection = collectionId ? await prisma.collection.findFirst({ where: { id: collectionId, ownerId: req.user.userId } }) : null;
+      if (categoryId && !category) { res.status(400).json({ error: "Danh mục không hợp lệ." }); return; }
+      if (collectionId && !collection) { res.status(400).json({ error: "Bộ sưu tập không thuộc tài khoản." }); return; }
 
       console.log(`[Upload] Processing artwork "${title}" by ${req.user.walletAddress}...`);
 
@@ -90,6 +108,8 @@ export class ArtworksController {
             trait_type: "Created Timestamp",
             value: new Date().toISOString(),
           },
+          ...(category ? [{ trait_type: "Category", value: category.name }] : []),
+          ...(collection ? [{ trait_type: "Collection", value: collection.name }] : []),
         ],
       };
 
@@ -99,8 +119,14 @@ export class ArtworksController {
 
       // 5. Lưu bản ghi vào PostgreSQL
       phase = "database";
-      const artwork = await prisma.artwork.create({
-        data: {
+      const artwork = await prisma.$transaction(async tx => {
+        const claimed = await tx.artworkVerification.updateMany({ where: { id: verification.id, artworkId: null, ...(verification.verificationStatus === VerificationStatus.PASSED ? { expiresAt: { gt: new Date() } } : {}) }, data: { expiresAt: new Date(), declarationVersion: "krypt-authorship-v1", declarationText: DECLARATION_TEXT, declaredAt: new Date() } });
+        if (claimed.count !== 1) throw new Error("Hồ sơ xác minh đã được sử dụng.");
+        if (verification.verificationStatus !== VerificationStatus.APPROVED) {
+          const known = await tx.artworkFingerprint.findMany({ where: { algorithmVersion: ALGORITHM_VERSION }, select: { sha256: true, pHash: true } });
+          if (known.some(item => item.sha256 === fresh.sha256 || isPotentialMatch(item.pHash, fresh.pHash))) throw new Error("Tác phẩm trùng hoặc tương đồng đã được phát hành trong khi bạn chuẩn bị mint.");
+        }
+        const created = await tx.artwork.create({ data: {
           title,
           description: description || "",
           price: numericPrice,
@@ -108,15 +134,20 @@ export class ArtworksController {
           originalIpfsCid,
           metadataIpfsCid,
           status: ArtworkStatus.PENDING,
-          artistId: req.user.userId,
-          ownerId: req.user.userId,
-        },
-        include: {
+          artistId: req.user!.userId,
+          ownerId: req.user!.userId,
+          categoryId: categoryId || null,
+          collectionId: collectionId || null,
+        }, include: {
           artist: {
             select: { id: true, walletAddress: true, username: true, avatarUrl: true },
           },
-        },
-      });
+        } });
+        await tx.artworkFingerprint.create({ data: { artworkId: created.id, sha256: fresh.sha256, pHash: fresh.pHash, algorithmVersion: ALGORITHM_VERSION } });
+        await tx.artworkVerification.update({ where: { id: verification.id }, data: { artworkId: created.id, tempPath: null } });
+        return created;
+      }, { isolationLevel: "Serializable" });
+      if (verification.tempPath) fs.promises.unlink(verification.tempPath).catch(() => undefined);
 
       console.log(`[Upload] Artwork created successfully with DB ID: ${artwork.id}, Metadata URI: ${metadataUri}`);
 
@@ -154,6 +185,8 @@ export class ArtworksController {
       const { id } = req.params;
       const artwork = await prisma.artwork.findUnique({ where: { id } });
       if (!artwork || artwork.artistId !== req.user?.userId) { res.status(403).json({ error: "Không có quyền xác nhận tác phẩm." }); return; }
+      const verification = await prisma.artworkVerification.findUnique({ where: { artworkId: artwork.id } });
+      if (verification && (verification.verificationStatus !== VerificationStatus.PASSED && verification.verificationStatus !== VerificationStatus.APPROVED || !verification.declaredAt)) { res.status(403).json({ error: "Tác phẩm chưa được phép mint." }); return; }
       const nft = getArtNFTContract();
       const receipt = await verifiedReceipt(req.body.txHash, String(nft.target));
       if (receipt.from.toLowerCase() !== req.user.walletAddress) throw new Error("Giao dịch không thuộc ví đang đăng nhập.");
@@ -281,6 +314,7 @@ export class ArtworksController {
               buyer: { select: { walletAddress: true, username: true } },
             },
           },
+          verifications: { select: { verificationStatus: true, verificationResult: true, checkedAt: true }, take: 1, orderBy: { createdAt: "desc" } },
         },
       });
 

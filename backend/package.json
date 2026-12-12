@@ -12,7 +12,8 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "seed:local": "node scripts/seed-local.cjs",
-    "seed:status": "node scripts/seed-status.cjs --local --verify-chain"
+    "seed:status": "node scripts/seed-status.cjs --local --verify-chain",
+    "fingerprint:backfill": "tsx scripts/backfill-fingerprints.ts"
   },
   "keywords": [
     "nft",

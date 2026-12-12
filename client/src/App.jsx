@@ -55,7 +55,7 @@ const App = () => {
       const connected = await connectWallet();
       if (connected !== user.walletAddress.toLowerCase()) return;
     }
-    setShowCreate(true);
+    router.push("/create");
   };
   const needAccess = async () => {
     if (!user) { router.push("/login?next=%2F%23collection"); return; }
@@ -104,20 +104,6 @@ const App = () => {
             onRetrySync={retrySync}
           />
 
-          {showCreate && (
-            <CreateArtworkPanel
-              canTransact={canTransact}
-              currentAccount={currentAccount}
-              isLoading={isLoading}
-              onClose={() => setShowCreate(false)}
-              onConnect={connectWallet}
-              onMint={mintArtwork}
-              onSuccess={() => {
-                setTab("mine");
-                setShowCreate(false);
-              }}
-            />
-          )}
 
           <CollectionSection
             tab={tab}

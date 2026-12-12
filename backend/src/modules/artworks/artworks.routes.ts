@@ -3,6 +3,12 @@ import { ArtworksController } from "./artworks.controller";
 import { authMiddleware } from "../../common/middlewares/auth.middleware";
 import { uploadArtworkImage } from "../../common/middlewares/upload.middleware";
 import { marketplaceArtworks } from "./marketplace.controller";
+import { VerificationController } from "./verification.controller";
+import { requireRoles } from "../../common/middlewares/auth.middleware";
+import { UserRole } from "@prisma/client";
+import rateLimit from "express-rate-limit";
+import multer from "multer";
+import path from "path";
 
 const router = Router();
 
@@ -10,6 +16,16 @@ const router = Router();
 router.get("/", ArtworksController.getArtworks);
 router.get("/marketplace", marketplaceArtworks);
 router.get("/mine", authMiddleware as any, ArtworksController.mine as any);
+router.get("/categories", ArtworksController.categories as any);
+router.get("/verifications/mine", authMiddleware as any, VerificationController.mine as any);
+router.post("/verifications/check", authMiddleware as any, rateLimit({ windowMs: 60_000, limit: 10 }), uploadArtworkImage.single("image"), VerificationController.check as any);
+router.get("/verifications/:id", authMiddleware as any, VerificationController.get as any);
+router.get("/verifications/:id/preview", authMiddleware as any, VerificationController.preview as any);
+router.post("/verifications/:id/review-request", authMiddleware as any, VerificationController.requestReview as any);
+router.post("/verifications/:id/evidence", authMiddleware as any, multer({ dest: path.resolve(process.cwd(), "private-uploads", "temp"), limits: { fileSize: 10 * 1024 * 1024 }, fileFilter: (_r, file, cb) => cb(null, ["image/png", "image/jpeg", "application/pdf", "image/webp"].includes(file.mimetype)) }).single("file"), VerificationController.evidence as any);
+router.post("/verifications/:id/review", authMiddleware as any, requireRoles(UserRole.ADMIN) as any, VerificationController.review as any);
+router.get("/verifications/admin/queue", authMiddleware as any, requireRoles(UserRole.ADMIN) as any, VerificationController.queue as any);
+router.get("/verifications/:id/evidence/:evidenceId", authMiddleware as any, VerificationController.downloadEvidence as any);
 
 // Chi tiết tác phẩm (Công khai)
 router.get("/:id", ArtworksController.getArtworkById);

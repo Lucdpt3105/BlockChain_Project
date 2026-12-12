@@ -1,26 +1,61 @@
 "use client";
-
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { FiGrid, FiList, FiPlus, FiX } from "react-icons/fi";
 import { useAuth } from "../context/AuthContext";
-import { api } from "../utils/api";
+import { api, assetUrl } from "../utils/api";
+import { formatEthPrice } from "../utils/formatEthPrice";
+import { useMarketplace } from "../hooks";
+import { Navbar } from "./Navbar";
+
+const labels = { PASSED: "Đạt kiểm tra trùng lặp", APPROVED: "Đã qua kiểm duyệt", REVIEW_REQUIRED: "Chờ kiểm duyệt", REJECTED: "Không được phê duyệt", FAILED: "Kiểm tra thất bại" };
+const tabs = [["all", "Tất cả"], ["listed", "Đang mở bán"], ["unlisted", "Chưa niêm yết"], ["review", "Chờ xác minh"], ["draft", "Bản nháp"]];
 
 export default function MyArtworkList() {
   const { user, status, getAccessToken } = useAuth();
-  const [artworks, setArtworks] = useState([]);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
-  useEffect(() => {
-    if (status !== "authenticated") return;
-    let active = true;
-    getAccessToken().then(token => api("/artworks/mine", { token })).then(data => { if (active) setArtworks(data.artworks || []); })
-      .catch(cause => { if (active) setError(cause.message || "Không tải được NFT."); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [status, getAccessToken]);
-  if (status === "loading") return <p className="page-state">Đang tải tài khoản…</p>;
+  const router = useRouter();
+  const { currentAccount, isCorrectNetwork, contractsReady, isLoading, listArtwork, cancelListing } = useMarketplace();
+  const [artworks, setArtworks] = useState([]), [verifications, setVerifications] = useState([]), [loading, setLoading] = useState(true), [error, setError] = useState("");
+  const [tab, setTab] = useState("all"), [search, setSearch] = useState(""), [sort, setSort] = useState("new"), [view, setView] = useState("grid"), [page, setPage] = useState(1), [selected, setSelected] = useState(null);
+  const [prices, setPrices] = useState({}), [reload, setReload] = useState(0), [actionError, setActionError] = useState("");
+  useEffect(() => { if (status !== "authenticated") return; let active = true; getAccessToken().then(token => Promise.all([api("/artworks/mine", { token }), api("/artworks/verifications/mine", { token })])).then(([mine, checks]) => { if (active) { setArtworks(mine.artworks || []); setVerifications(checks.verifications || []); } }).catch(cause => { if (active) setError(cause.message || "Không tải được tác phẩm."); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [status, getAccessToken, reload]);
+  const canManage = Boolean(user?.walletAddress && currentAccount?.toLowerCase() === user.walletAddress.toLowerCase() && isCorrectNetwork && contractsReady);
+  async function manage(item, action) { setActionError(""); const value = prices[item.id] || String(item.price || ""); if (action === "list" && !/^\d+(\.\d{1,18})?$/.test(value)) { setActionError("Giá ETH không hợp lệ."); return; } const ok = action === "list" ? await listArtwork(item.tokenId, value, item.id) : await cancelListing(item.tokenId, item.id); if (ok) setReload(v => v + 1); else setActionError("Giao dịch chưa thành công. Kiểm tra thông báo ví."); }
+  const created = artworks.filter(item => item.artistId === user?.id);
+  const owned = artworks.filter(item => item.ownerId === user?.id && item.artistId !== user?.id);
+  const draftChecks = verifications.filter(item => !item.artworkId);
+  const all = [...created, ...draftChecks.map(item => ({ id: item.id, verificationOnly: true, createdAt: item.checkedAt, verifications: [{ id: item.id, verificationStatus: item.verificationStatus, verificationResult: item.verificationResult, checkedAt: item.checkedAt }] }))];
+  const filtered = useMemo(() => all.filter(item => {
+    const check = item.verifications?.[0];
+    if (tab === "listed" && item.status !== "LISTED") return false;
+    if (tab === "unlisted" && (item.verificationOnly || !item.tokenId || item.status === "LISTED")) return false;
+    if (tab === "review" && check?.verificationStatus !== "REVIEW_REQUIRED") return false;
+    if (tab === "draft" && !item.verificationOnly && item.tokenId) return false;
+    return !search || item.title?.toLocaleLowerCase("vi").includes(search.toLocaleLowerCase("vi"));
+  }).sort((a,b) => sort === "new" ? new Date(b.createdAt) - new Date(a.createdAt) : new Date(a.createdAt) - new Date(b.createdAt)), [all, tab, search, sort]);
+  const pages = Math.max(1, Math.ceil(filtered.length / 12));
+  if (status === "loading" || loading) return <div className="studio-skeleton">Đang tải tác phẩm của bạn...</div>;
   if (!user) return <p className="page-state">Hãy <Link href="/login?next=%2Fdashboard%2Fcollection">đăng nhập</Link> để xem NFT của bạn.</p>;
-  if (loading) return <p className="page-state">Đang tải NFT…</p>;
   if (error) return <p className="page-state" role="alert">{error}</p>;
-  return artworks.length ? <div className="simple-artwork-list">{artworks.map(item => <Link href={`/artworks/${item.id}`} key={item.id}><span>{item.title}</span><span>{item.status}</span></Link>)}</div> : <p className="page-state">Bạn chưa có tác phẩm nào.</p>;
+  return <div className="studio"><Navbar currentAccount={currentAccount} onNavigate={() => router.push("/gallery")} /><nav className="studio-subnav"><Link href="/dashboard">Tổng quan</Link><Link className="active" href="/dashboard/collection">NFT của tôi</Link><Link href="/profile/collections">Bộ sưu tập</Link><Link href="/profile">Hồ sơ</Link></nav>
+    <header className="studio-header"><div><p className="section-index">KRYPT / CREATOR STUDIO</p><h1>Tác phẩm của bạn.</h1><p>Quản lý, sáng tạo và phát hành tài sản số của bạn.</p></div><Link href="/create" className="button primary"><FiPlus /> Tạo NFT mới</Link></header>
+    <div className="studio-stats">{[["Tổng tác phẩm", created.length], ["Đã phát hành", created.filter(item => item.tokenId).length], ["Đang mở bán", created.filter(item => item.status === "LISTED").length], ["Chờ xác minh", all.filter(item => item.verifications?.[0]?.verificationStatus === "REVIEW_REQUIRED").length]].map(([label, value]) => <div key={label}><strong>{value}</strong><span>{label}</span></div>)}</div>
+    <div className="studio-tabs">{tabs.map(([value, label]) => <button type="button" key={value} className={tab === value ? "active" : ""} onClick={() => { setTab(value); setPage(1); }}>{label}</button>)}</div>
+    <div className="studio-toolbar"><input type="search" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} placeholder="Tìm theo tên tác phẩm..." aria-label="Tìm tác phẩm" /><select value={sort} onChange={event => setSort(event.target.value)} aria-label="Sắp xếp"><option value="new">Mới nhất</option><option value="old">Cũ nhất</option></select><div><button type="button" className={view === "grid" ? "active" : ""} onClick={() => setView("grid")} aria-label="Dạng lưới"><FiGrid /></button><button type="button" className={view === "list" ? "active" : ""} onClick={() => setView("list")} aria-label="Dạng danh sách"><FiList /></button></div></div>
+    {actionError && <p className="creator-error" role="alert">{actionError}</p>}
+    {filtered.length ? <div className={`studio-grid ${view === "list" ? "as-list" : ""}`}>{filtered.slice((page - 1) * 12, page * 12).map(item => { const check = item.verifications?.[0]; return <article className="studio-card" key={item.id}><div className="studio-card-top"><span>{item.verificationOnly ? "Hồ sơ kiểm tra" : item.tokenId ? item.status === "LISTED" ? "Đang mở bán" : "Đã phát hành" : "Bản nháp"}</span>{check && <button type="button" onClick={() => setSelected(check.id)}>Xem kết quả</button>}</div>{item.thumbnailUrl ? <img className="studio-art" src={assetUrl(item.thumbnailUrl)} alt={item.title} /> : <div className="studio-art empty">Chưa phát hành</div>}<div className="studio-card-body"><h2>{item.title || "Tác phẩm đang kiểm duyệt"}</h2><p>{item.tokenId ? `Token #${item.tokenId}` : "Chưa mint"}</p><p>{check ? labels[check.verificationStatus] || "Chưa kiểm tra" : "Chưa kiểm tra"}</p>{item.status === "LISTED" && <strong>{formatEthPrice(item.price)} ETH</strong>}<div className="studio-actions">{item.verificationOnly ? check?.verificationStatus === "APPROVED" ? <Link href={`/create?verification=${check.id}`}>Tiếp tục tạo NFT</Link> : <Link href="/create">Tạo tác phẩm khác</Link> : item.tokenId ? <Link href={`/artworks/${item.id}`}>Xem chi tiết</Link> : <span>Chờ xác nhận mint</span>}{item.tokenId && item.ownerId === user.id && canManage && (item.status === "LISTED" ? <button type="button" disabled={isLoading} onClick={() => manage(item,"cancel")}>Hủy niêm yết</button> : <div className="studio-listing"><input aria-label={`Giá bán ${item.title}`} placeholder="Giá ETH" inputMode="decimal" value={prices[item.id] ?? String(item.price || "")} onChange={event => setPrices(v => ({ ...v, [item.id]: event.target.value }))} /><button type="button" disabled={isLoading} onClick={() => manage(item,"list")}>Đăng bán</button></div>)}</div></div></article>; })}</div> : <div className="studio-empty"><h2>Chưa có tác phẩm phù hợp</h2><p>Bắt đầu tạo NFT hoặc thử bộ lọc khác.</p><Link href="/create">Tạo NFT mới</Link></div>}
+    {pages > 1 && <nav className="studio-pagination" aria-label="Trang"><button disabled={page === 1} onClick={() => setPage(page - 1)}>Trước</button><span>{page} / {pages}</span><button disabled={page === pages} onClick={() => setPage(page + 1)}>Sau</button></nav>}
+    {owned.length > 0 && <section className="studio-owned"><h2>NFT bạn đang sở hữu</h2><p>Các tác phẩm bạn mua được tách khỏi tác phẩm do bạn sáng tạo.</p><div>{owned.map(item => <Link key={item.id} href={`/artworks/${item.id}`}>{item.title}</Link>)}</div></section>}
+    {selected && <VerificationDrawer id={selected} getAccessToken={getAccessToken} onClose={() => setSelected(null)} />}
+  </div>;
+}
+
+function VerificationDrawer({ id, getAccessToken, onClose }) {
+  const [item, setItem] = useState(null), [error, setError] = useState("");
+  const [privatePreview, setPrivatePreview] = useState("");
+  const [evidenceFile, setEvidenceFile] = useState(null), [evidenceType, setEvidenceType] = useState("SOURCE_FILE"), [evidenceCount, setEvidenceCount] = useState(0);
+  async function uploadEvidence() { if (!evidenceFile) return; try { const token = await getAccessToken(); const body = new FormData(); body.append("file", evidenceFile); body.append("evidenceType", evidenceType); await api(`/artworks/verifications/${id}/evidence`, { method: "POST", token, body }); setEvidenceCount(v => v + 1); setEvidenceFile(null); } catch (cause) { setError(cause.message); } }
+  useEffect(() => { let active = true, objectUrl = ""; getAccessToken().then(async token => { const data = await api(`/artworks/verifications/${id}`, { token }); if (active) setItem(data.verification); if (data.verification?.hasPrivatePreview) { const base = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, ""); const response = await fetch(`${base}/api/artworks/verifications/${id}/preview`, { headers: { Authorization: `Bearer ${token}` } }); if (response.ok) { objectUrl = URL.createObjectURL(await response.blob()); if (active) setPrivatePreview(objectUrl); } } }).catch(cause => { if (active) setError(cause.message); }); return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); }; }, [id, getAccessToken]);
+  return <div className="studio-overlay" onClick={onClose}><aside className="studio-drawer" role="dialog" aria-modal="true" aria-label="Kết quả kiểm tra" onClick={event => event.stopPropagation()}><button type="button" className="studio-close" onClick={onClose} aria-label="Đóng"><FiX /></button><h2>Kết quả kiểm tra</h2>{error && <p role="alert">{error}</p>}{!item && !error && <p>Đang tải...</p>}{item && <>{(privatePreview || item.thumbnailUrl) && <img className="studio-drawer-art" src={privatePreview || assetUrl(item.thumbnailUrl)} alt="Tác phẩm đã kiểm tra" />}<p>{labels[item.status] || item.status}</p><p>Kiểm tra lúc {new Date(item.checkedAt).toLocaleString("vi-VN")}</p><h3>Tác phẩm tương đồng</h3>{item.matches?.length ? item.matches.map(match => <Link className="studio-match" key={match.artwork.id} href={`/artworks/${match.artwork.id}`}><img src={assetUrl(match.artwork.thumbnailUrl)} alt="" /><span>{match.artwork.title}<small>{match.similarity.toFixed(1)}% bit tương đồng</small></span></Link>) : <p>Không phát hiện tác phẩm tương đồng.</p>}<h3>Bằng chứng đã gửi</h3><p>{(item.evidence?.length || 0) + evidenceCount} tài liệu</p>{item.status === "REVIEW_REQUIRED" && <div className="creator-evidence"><select value={evidenceType} onChange={event => setEvidenceType(event.target.value)}><option value="SOURCE_FILE">File thiết kế gốc</option><option value="CREATION_PROCESS">Quá trình sáng tác</option><option value="LICENSE">Giấy phép sử dụng</option><option value="OTHER">Tài liệu khác</option></select><input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" onChange={event => setEvidenceFile(event.target.files?.[0] || null)} /><button type="button" className="button primary" disabled={!evidenceFile} onClick={uploadEvidence}>Bổ sung bằng chứng</button></div>}{item.reviewReason && <p>Lý do kiểm duyệt: {item.reviewReason}</p>}<details><summary>Thông tin kỹ thuật</summary><code>SHA-256: {item.sha256}</code></details></>}</aside></div>;
 }

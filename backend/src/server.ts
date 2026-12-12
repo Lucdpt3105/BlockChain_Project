@@ -12,6 +12,7 @@ import collectionsRoutes from "./modules/collections/collections.routes";
 import { NextFunction } from "express";
 import rateLimit from "express-rate-limit";
 import { startBlockchainListener } from "./listeners/blockchainListener";
+import { cleanExpiredUploads } from "./modules/artworks/verification";
 
 dotenv.config();
 
@@ -62,6 +63,8 @@ app.listen(PORT, () => {
   console.log(`🖼️ [Uploads] Serving processed images at http://localhost:${PORT}/uploads`);
   console.log(`=======================================================`);
   startBlockchainListener();
+  cleanExpiredUploads().catch(() => undefined);
+  setInterval(() => cleanExpiredUploads().catch(() => undefined), 60 * 60 * 1000).unref();
 });
 
 export default app;
