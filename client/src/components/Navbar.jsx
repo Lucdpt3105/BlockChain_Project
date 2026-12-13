@@ -16,7 +16,7 @@ export const Navbar = ({ currentAccount, balance, isCorrectNetwork, onNavigate }
   return <header className="site-header content-width">
     <Link href="/" className="brand" aria-label="KRYPT — Trang chủ"><Image src={logo} alt="KRYPT" className="brand-logo" priority /></Link>
     <nav aria-label="Điều hướng chính">
-      <Link href="/collections">Khám phá</Link>
+      <Link href="/">Khám phá</Link>
       <Link href={user ? "/dashboard/collection" : "/login?next=%2Fdashboard%2Fcollection"}>Của tôi</Link>
       <Link href="/collections?tab=collections">Bộ sưu tập</Link>
       <Link href="/collections?tab=collections">Tuyển tập</Link>

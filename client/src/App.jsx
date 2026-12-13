@@ -90,7 +90,7 @@ const App = () => {
             user={user}
             balance={balance}
             onOpenCreate={openCreate}
-            onExplore={() => router.push("/collections")}
+            onExplore={() => goTo("market")}
           />
 
           <FeedbackBanner
