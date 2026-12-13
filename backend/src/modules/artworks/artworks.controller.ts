@@ -247,7 +247,9 @@ export class ArtworksController {
       const currentIds: string[] = [];
       const localChain = process.env.STORAGE_MODE === "local" && Number(process.env.CHAIN_ID) === 31337;
       const nft = getArtNFTContract();
+      const contractMissing = localChain && await provider.getCode(String(nft.target)) === "0x";
       for (const item of minted) {
+        if (contractMissing) continue;
         if (localChain) {
           // Hardhat resets independently of PostgreSQL. Preserve old rows, but do not
           // display/reconcile a token missing from this chain or reused for another URI.
@@ -255,6 +257,7 @@ export class ArtworksController {
             if (await nft.tokenURI(item.tokenId) !== item.metadataIpfsCid) continue;
           } catch (error: any) {
             if (ethers.isError(error, "CALL_EXCEPTION") && error.data && nft.interface.parseError(error.data)?.name === "ERC721NonexistentToken") continue;
+            if (error?.code === "BAD_DATA" && error?.value === "0x") continue;
             throw error;
           }
         }
