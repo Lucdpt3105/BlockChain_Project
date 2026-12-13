@@ -7,9 +7,6 @@ const nextConfig = {
   images: {
     remotePatterns: [{ protocol: "https", hostname: "ipfs.io" }, ...(publicApiOrigin ? [{ protocol: publicApiOrigin.protocol.slice(0, -1), hostname: publicApiOrigin.hostname, port: publicApiOrigin.port }] : [])],
   },
-  async redirects() {
-    return [{ source: "/gallery", destination: "/#explore", permanent: true }];
-  },
   async rewrites() {
     return [
       { source: "/api/:path*", destination: `${backendOrigin}/api/:path*` },
