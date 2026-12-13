@@ -15,6 +15,11 @@ enum ArtworkStatus {
   CANCELED
 }
 
+enum MintStatus {
+  PREPARED
+  CONFIRMED
+}
+
 enum UserRole {
   USER
   ADMIN
@@ -83,6 +88,15 @@ model Artwork {
   thumbnailUrl    String        // Ảnh preview nhẹ / watermark lưu trữ phục vụ web
   originalIpfsCid String        // Mã CID của ảnh gốc trên IPFS
   metadataIpfsCid String?       // Mã CID của file metadata JSON trên IPFS
+  metadataSchemaVersion String?
+  mintTxHash      String?       @unique
+  mintStatus      MintStatus?
+  mintedAt        DateTime?
+  mintChainId     Int?
+  mintContractAddress String?
+  lastSyncedAt    DateTime?
+  mintAuthNonce   String?
+  mintAuthDeadline DateTime?
   tokenId         Int?          @unique // Token ID sau khi mint trên Smart Contract
   status          ArtworkStatus @default(DRAFT)
   
@@ -184,6 +198,11 @@ model ArtworkVerification {
   declarationVersion String?
   declarationText String?
   declaredAt DateTime?
+  declarationWalletAddress String?
+  declarationNonce String? @unique
+  declarationDeadline DateTime?
+  declarationSignature String?
+  declarationSignedAt DateTime?
   reviewedById String?
   reviewReason String?
   reviewedAt DateTime?

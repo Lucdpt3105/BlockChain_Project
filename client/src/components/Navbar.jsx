@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { FiChevronDown, FiUser } from "react-icons/fi";
 import logo from "../assets/logo.png";
 import { useAuth } from "../context/AuthContext";
@@ -10,15 +11,26 @@ import { shortenAddress } from "../utils/shortenAddress";
 
 export const Navbar = ({ currentAccount, balance, isCorrectNetwork, onNavigate }) => {
   const router = useRouter();
+  const pathname = usePathname();
+  const [exploreActive, setExploreActive] = useState(false);
+  useEffect(() => {
+    if (pathname !== "/") { setExploreActive(false); return; }
+    const target = document.getElementById("explore");
+    if (!target) return;
+    const observer = new IntersectionObserver(entries => setExploreActive(entries[0].isIntersecting), { rootMargin: "-15% 0px -70% 0px" });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [pathname]);
   const { user, status, signOut } = useAuth();
   const walletMatches = user?.walletAddress && currentAccount?.toLowerCase() === user.walletAddress.toLowerCase();
 
   return <header className="site-header content-width">
     <Link href="/" className="brand" aria-label="KRYPT — Trang chủ"><Image src={logo} alt="KRYPT" className="brand-logo" priority /></Link>
     <nav aria-label="Điều hướng chính">
-      <button type="button" onClick={() => onNavigate("market")}>Khám phá</button>
-      <Link href={user ? "/dashboard/collection" : "/login?next=%2Fdashboard%2Fcollection"}>Của tôi</Link>
-      <Link href="/collections">Bộ sưu tập</Link>
+      <Link href="/" aria-current={pathname === "/" && !exploreActive ? "page" : undefined}>Trang chủ</Link>
+      <Link href="/#explore" aria-current={pathname === "/" && exploreActive ? "page" : undefined} onClick={event => { if (pathname === "/" && onNavigate) { event.preventDefault(); onNavigate("market"); } }}>Khám phá</Link>
+      <Link aria-current={pathname?.startsWith("/dashboard") ? "page" : undefined} href={user ? "/dashboard/collection" : "/login?next=%2Fdashboard%2Fcollection"}>Của tôi</Link>
+      <Link aria-current={pathname?.startsWith("/collections") ? "page" : undefined} href="/collections?tab=collections">Bộ sưu tập</Link>
       <Link href="/collections?tab=collections">Tuyển tập</Link>
       <Link href="/how-it-works">Hướng dẫn</Link>
     </nav>

@@ -38,6 +38,9 @@ router.post(
   uploadArtworkImage.single("image"),
   ArtworksController.uploadAndPrepareMint as any
 );
+router.get("/:id/mint-context", authMiddleware as any, ArtworksController.mintContext as any);
+router.post("/:id/declaration", authMiddleware as any, ArtworksController.signDeclaration as any);
+router.post("/:id/mint-authorization", authMiddleware as any, ArtworksController.mintAuthorization as any);
 
 // Xác nhận đã mint xong on-chain
 router.post(

@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import { ArtworkStatus, Prisma } from "@prisma/client";
 import { prisma } from "../../config/prisma";
+import { getArtNFTContract, provider } from "../../config/blockchain";
 
 export async function marketplaceArtworks(req: Request, res: Response): Promise<void> {
   try {
@@ -18,6 +19,17 @@ export async function marketplaceArtworks(req: Request, res: Response): Promise<
       res.status(400).json({ error: "Bộ lọc không hợp lệ." }); return;
     }
     const where: Prisma.ArtworkWhereInput = { tokenId: { not: null } };
+    if (process.env.STORAGE_MODE === "local" && Number(process.env.CHAIN_ID) === 31337) {
+      const nft = getArtNFTContract();
+      const code = await provider.getCode(String(nft.target));
+      const known = code === "0x" ? [] : await prisma.artwork.findMany({ where: { tokenId: { not: null } }, select: { id: true, tokenId: true, metadataIpfsCid: true } });
+      const validIds: string[] = [];
+      for (const item of known) {
+        try { if (await nft.tokenURI(item.tokenId) === item.metadataIpfsCid) validIds.push(item.id); }
+        catch { /* Hardhat may have been restarted; keep historical rows but hide stale tokens. */ }
+      }
+      where.id = { in: validIds };
+    }
     if (query.newOnly === "1") where.createdAt = { gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) };
     if (status === "listed" || minPrice !== null || maxPrice !== null) where.status = ArtworkStatus.LISTED;
     else if (status === "unlisted") where.status = { not: ArtworkStatus.LISTED };

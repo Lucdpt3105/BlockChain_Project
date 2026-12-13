@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { absoluteUrl } from "../lib/seo";
 
 export const revalidate = 3600;
-export const metadata = { title: "Về dự án" };
+export const metadata = { title: "Về dự án", ...(absoluteUrl("/about") ? { alternates: { canonical: absoluteUrl("/about") } } : {}) };
 
 export default function AboutPage() {
   return (

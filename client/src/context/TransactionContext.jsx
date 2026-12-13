@@ -12,6 +12,8 @@ const CHAIN_ID = artNft.chainId;
 const messageFor = (address, nonce) => `${window.location.host} wants you to sign in with your Ethereum account:\n${ethers.utils.getAddress(address)}\n\nSign in to KRYPT with your wallet.\n\nURI: ${window.location.origin}\nVersion: 1\nChain ID: ${CHAIN_ID}\nNonce: ${nonce}\nIssued At: ${new Date().toISOString()}`;
 const errorMessage = e => {
   const code = e?.code ?? e?.error?.code ?? e?.data?.code;
+  if (/Authorization expired/i.test(e?.reason || e?.message || "")) return "Quyền mint đã hết hạn. Hãy thử lại để nhận chữ ký mới.";
+  if (/insufficient funds/i.test(e?.reason || e?.message || "")) return "Ví không đủ ETH để thanh toán phí gas.";
   if (code === 4001 || code === "ACTION_REJECTED") return "Bạn đã từ chối yêu cầu trong MetaMask.";
   if (code === 4100) return "MetaMask chưa cấp quyền cho tài khoản này. Hãy mở ví và cho phép kết nối.";
   if (code === -32002) return "MetaMask đang có yêu cầu chờ xử lý. Hãy mở ví để xác nhận hoặc hủy yêu cầu đó.";
@@ -31,6 +33,8 @@ export const TransactionsProvider = ({ children }) => {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [mintProgress, setMintProgress] = useState({ step: 0, status: "idle", result: null });
+  const dismissMintProgress = useCallback(() => setMintProgress(previous => previous.status === "processing" ? previous : { step: 0, status: "idle", result: null }), []);
   const busy = useRef(false);
   const accountRef = useRef("");
   const isCorrectNetwork = chainId === CHAIN_ID;
@@ -87,8 +91,9 @@ export const TransactionsProvider = ({ children }) => {
     const pending = { id, txHash, kind, address: accountRef.current };
     localStorage.setItem(PENDING_KEY, JSON.stringify(pending));
     try {
-      await api(`/artworks/${id}/${kind}`, { method: "POST", token, body: { txHash } });
+      const result = await api(`/artworks/${id}/${kind}`, { method: "POST", token, body: { txHash } });
       localStorage.removeItem(PENDING_KEY);
+      return result;
     } catch (e) { throw new Error(`Giao dịch đã được xác nhận nhưng chưa đồng bộ. Bấm “Đồng bộ lại”, không gửi giao dịch lần nữa. ${errorMessage(e)}`); }
   }, []);
   const run = useCallback(async operation => {
@@ -97,10 +102,10 @@ export const TransactionsProvider = ({ children }) => {
     try {
       if (localStorage.getItem(PENDING_KEY)) throw new Error("Còn giao dịch chờ đồng bộ. Bấm “Đồng bộ lại” trước khi tiếp tục.");
       const token = await authenticate();
-      await operation(token);
+      const result = await operation(token);
       await refreshArtworks();
       setNotice("Đã hoàn tất và đồng bộ.");
-      return true;
+      return result || true;
     } catch (e) { setError(errorMessage(e)); return false; } finally { busy.current = false; setIsLoading(false); }
   }, [authenticate, refreshArtworks]);
   const retrySync = useCallback(async () => {
@@ -112,7 +117,8 @@ export const TransactionsProvider = ({ children }) => {
       await ensureAuthorizedAccount(getProvider());
       if (pending.address !== accountRef.current) throw new Error("Kết nối lại ví đã gửi giao dịch để đồng bộ.");
       const token = await authenticate();
-      await syncReceipt(pending.id, pending.txHash, pending.kind, token);
+      const result = await syncReceipt(pending.id, pending.txHash, pending.kind, token);
+      if (pending.kind === "confirm-mint") setMintProgress({ step: 8, status: "completed", result: { artwork: result.artwork, txHash: pending.txHash } });
       await refreshArtworks(); setNotice("Đã đồng bộ giao dịch."); setError("");
     } catch (e) { setError(errorMessage(e)); } finally { busy.current = false; setIsLoading(false); }
   }, [authenticate, ensureAuthorizedAccount, getProvider, refreshArtworks, syncReceipt]);
@@ -181,18 +187,45 @@ export const TransactionsProvider = ({ children }) => {
       } else setError(errorMessage(e));
     }
   }, []);
-  const mintArtwork = useCallback(form => run(async token => {
+  const mintArtwork = useCallback(async form => {
+    const result = await run(async token => {
     const { nft } = getContracts();
-    setNotice("Đang tải ảnh và chuẩn bị metadata…");
+    setMintProgress({ step: 3, status: "processing", result: null });
+    setNotice("Đang kiểm tra quyền phát hành và lưu metadata…");
     const prepared = await api("/artworks/upload", { method: "POST", token, body: form });
-    setNotice("Xác nhận tạo NFT trong ví…");
-    const transaction = await nft.mintArtwork(accountRef.current, prepared.metadataUri);
-    // Save immediately after submission so reload/temporary API failures can recover.
+    setMintProgress({ step: 5, status: "processing", result: null });
+    const context = await api(`/artworks/${prepared.artwork.id}/mint-context`, { token });
+    const signature = await getProvider().getSigner(accountRef.current)._signTypedData(context.declaration.domain, context.declaration.types, context.declaration.value);
+    await api(`/artworks/${prepared.artwork.id}/declaration`, { method: "POST", token, body: { signature } });
+    const authorized = new ethers.Contract(artNft.address, ["function mintSigner() view returns (address)", "function mintArtworkAuthorized(address,bytes32,string,bytes32,uint256,uint256,bytes) returns (uint256)"], getProvider().getSigner(accountRef.current));
+    const hasAuthorization = await authorized.mintSigner().then(() => true).catch(() => false);
+    const permission = hasAuthorization ? (await api(`/artworks/${prepared.artwork.id}/mint-authorization`, { method: "POST", token })).authorization : null;
+    const args = permission ? [permission.recipient, permission.artworkId, permission.metadataURI, permission.artworkSha256, permission.nonce, permission.deadline, permission.signature] : [accountRef.current, prepared.metadataUri];
+    const estimatedGas = await (permission ? authorized.estimateGas.mintArtworkAuthorized(...args) : nft.estimateGas.mintArtwork(...args));
+    const fee = await getProvider().getFeeData();
+    const balance = await getProvider().getBalance(accountRef.current);
+    if (!fee.maxFeePerGas && !fee.gasPrice) throw new Error("Chưa ước tính được phí gas từ mạng hiện tại.");
+    const estimatedCost = estimatedGas.mul(fee.maxFeePerGas || fee.gasPrice);
+    if (balance.lt(estimatedCost)) throw new Error(`Không đủ ETH trả gas. Ước tính ${ethers.utils.formatEther(estimatedCost)} ETH, ví có ${ethers.utils.formatEther(balance)} ETH.`);
+    setMintProgress({ step: 5, status: "processing", result: null, gas: ethers.utils.formatEther(estimatedCost), balance: ethers.utils.formatEther(balance) });
+    setNotice("Xác nhận tạo NFT trong MetaMask…");
+    const transaction = permission ? await authorized.mintArtworkAuthorized(...args) : await nft.mintArtwork(...args);
     localStorage.setItem(PENDING_KEY, JSON.stringify({ id: prepared.artwork.id, txHash: transaction.hash, kind: "confirm-mint", address: accountRef.current }));
+    setMintProgress({ step: 6, status: "processing", result: null, txHash: transaction.hash });
     setNotice("Đang chờ blockchain xác nhận…");
-    const receipt = await transaction.wait();
-    await syncReceipt(prepared.artwork.id, receipt.transactionHash, "confirm-mint", token);
-  }), [getContracts, run, syncReceipt]);
+    let receipt;
+    try { receipt = await transaction.wait(); }
+    catch (cause) { if (cause?.receipt?.status === 0) localStorage.removeItem(PENDING_KEY); throw cause; }
+    if (receipt.status !== 1) { localStorage.removeItem(PENDING_KEY); throw new Error("Giao dịch mint thất bại trên blockchain."); }
+    setMintProgress({ step: 7, status: "processing", result: null, txHash: receipt.transactionHash });
+    const synced = await syncReceipt(prepared.artwork.id, receipt.transactionHash, "confirm-mint", token);
+    const result = { artwork: synced.artwork || prepared.artwork, txHash: receipt.transactionHash };
+    setMintProgress({ step: 8, status: "completed", result });
+    return result;
+    });
+    if (!result) setMintProgress(previous => ({ ...previous, status: "failed" }));
+    return result;
+  }, [getContracts, getProvider, run, syncReceipt]);
   const marketTransaction = useCallback((tokenId, action, price, artworkId) => run(async token => {
     const item = artworks.find(a => a.tokenId === tokenId) || (artworkId ? { id: artworkId } : null);
     if (!item) throw new Error("Không tìm thấy tác phẩm. Hãy làm mới.");
@@ -263,8 +296,8 @@ export const TransactionsProvider = ({ children }) => {
     injected.on?.("chainChanged", chainChanged);
     return () => { stopDiscovery(); injected.removeListener?.("accountsChanged", accountsChanged); injected.removeListener?.("chainChanged", chainChanged); };
   }, [getProvider, refreshArtworks]);
-  const value = useMemo(() => ({ artworks, currentAccount, user, authStatus: status, chainId, contractsReady, isCorrectNetwork, isLoading, isRefreshing, notice, error, connectWallet, signInWithWallet, linkWallet, unlinkWallet, switchToLocalNetwork, refreshArtworks, mintArtwork, retrySync, updateProfile,
+  const value = useMemo(() => ({ artworks, currentAccount, user, authStatus: status, chainId, contractsReady, isCorrectNetwork, isLoading, isRefreshing, notice, error, mintProgress, dismissMintProgress, connectWallet, signInWithWallet, linkWallet, unlinkWallet, switchToLocalNetwork, refreshArtworks, mintArtwork, retrySync, updateProfile,
     listArtwork: (id, price, artworkId) => marketTransaction(id, "list", price, artworkId), buyArtwork: (id, price, artworkId) => marketTransaction(id, "buy", price, artworkId), cancelListing: (id, artworkId) => marketTransaction(id, "cancel", null, artworkId), updateListingPrice: (id, price, artworkId) => marketTransaction(id, "update", price, artworkId), transferArtwork,
-  }), [artworks, currentAccount, user, status, chainId, contractsReady, isCorrectNetwork, isLoading, isRefreshing, notice, error, connectWallet, signInWithWallet, linkWallet, unlinkWallet, switchToLocalNetwork, refreshArtworks, mintArtwork, retrySync, updateProfile, marketTransaction, transferArtwork]);
+  }), [artworks, currentAccount, user, status, chainId, contractsReady, isCorrectNetwork, isLoading, isRefreshing, notice, error, mintProgress, dismissMintProgress, connectWallet, signInWithWallet, linkWallet, unlinkWallet, switchToLocalNetwork, refreshArtworks, mintArtwork, retrySync, updateProfile, marketTransaction, transferArtwork]);
   return <TransactionContext.Provider value={value}>{children}</TransactionContext.Provider>;
 };

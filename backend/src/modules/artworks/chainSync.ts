@@ -54,7 +54,7 @@ async function reconcile(id: string) {
     }
     const owner = await userFor(ownerAddress);
     return tx.artwork.update({ where: { id }, data: {
-      ownerId: owner.id, status: listing.active ? "LISTED" : sales.length ? "SOLD" : "DRAFT",
+      ownerId: owner.id, status: listing.active ? "LISTED" : sales.length ? "SOLD" : "DRAFT", lastSyncedAt: new Date(),
       ...(listing.price > 0n ? { price: ethers.formatEther(listing.price) } : {}),
     } });
   });

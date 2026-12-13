@@ -1,26 +1,24 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "./context/AuthContext";
 import {
-  CollectionSection,
+
   AssistantChat,
-  CreateArtworkPanel,
   FeedbackBanner,
   Footer,
   Hero,
   Navbar,
 } from "./components";
 import { useMarketplace, useWalletBalance } from "./hooks";
+import HomeExplore from "./components/HomeExplore";
 
-const App = () => {
+const App = ({ initialExplore }) => {
   const router = useRouter();
   const { user } = useAuth();
   const {
     artworks,
-    buyArtwork,
-    cancelListing,
     chainId,
     connectWallet,
     contractsReady,
@@ -28,25 +26,15 @@ const App = () => {
     error,
     isCorrectNetwork,
     isLoading,
-    isRefreshing,
-    listArtwork,
-    mintArtwork,
     notice,
-    refreshArtworks,
     retrySync,
     switchToLocalNetwork,
   } = useMarketplace();
 
   const { balance } = useWalletBalance(currentAccount, chainId, artworks);
-  const [showCreate, setShowCreate] = useState(false);
-  const [tab, setTab] = useState("market");
 
-  const mine = artworks.filter(
-    (artwork) => user && artwork.ownerId === user.id
-  );
-  const listings = artworks.filter((artwork) => artwork.active);
-  const visible = tab === "market" ? listings : mine;
-  const canTransact = Boolean(user?.walletAddress && currentAccount?.toLowerCase() === user.walletAddress.toLowerCase() && isCorrectNetwork && contractsReady);
+
+
 
   const openCreate = async () => {
     if (!user) { router.push("/login?next=%2Fcreate"); return; }
@@ -57,16 +45,10 @@ const App = () => {
     }
     router.push("/create");
   };
-  const needAccess = async () => {
-    if (!user) { router.push("/login?next=%2F%23collection"); return; }
-    if (!user.walletAddress) { router.push("/profile/wallet?next=%2F%23collection"); return; }
-    if (!currentAccount || currentAccount.toLowerCase() !== user.walletAddress.toLowerCase()) { await connectWallet(); return; }
-    if (!isCorrectNetwork) switchToLocalNetwork();
-  };
   const goTo = (next) => {
     if (next === "mine" && !user) { router.push("/login?next=%2Fdashboard%2Fcollection"); return; }
-    setTab(next);
-    document.getElementById("collection")?.scrollIntoView({
+    window.history.replaceState(null, "", "/#explore");
+    document.getElementById("explore")?.scrollIntoView({
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
         ? "auto"
         : "smooth",
@@ -103,29 +85,7 @@ const App = () => {
             onSwitchNetwork={switchToLocalNetwork}
             onRetrySync={retrySync}
           />
-
-
-          <CollectionSection
-            tab={tab}
-            onTabChange={goTo}
-            listings={listings}
-            mine={mine}
-            visible={visible}
-            currentAccount={canTransact ? currentAccount : ""}
-            user={user}
-            canTransact={canTransact}
-            contractsReady={contractsReady}
-            isLoading={isLoading}
-            isRefreshing={isRefreshing}
-            onRefresh={refreshArtworks}
-            onBuy={buyArtwork}
-            onCancel={cancelListing}
-            onList={listArtwork}
-            onConnect={connectWallet}
-            onOpenCreate={openCreate}
-            onNeedAccess={needAccess}
-            accessLabel={!contractsReady ? "Chưa sẵn sàng" : !user ? "Đăng nhập để mua" : !user.walletAddress ? "Liên kết ví để mua" : !currentAccount || currentAccount.toLowerCase() !== user.walletAddress.toLowerCase() ? "Kết nối ví để mua" : !isCorrectNetwork ? "Chuyển mạng để mua" : "Mua NFT"}
-          />
+          <HomeExplore initialData={initialExplore} />
         </main>
       </div>
 

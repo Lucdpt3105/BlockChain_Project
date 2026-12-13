@@ -8,22 +8,22 @@ import { MarketplaceArtworkCard, MarketplaceCollectionCard } from "./Marketplace
 import { useMarketplace, useWalletBalance } from "../hooks";
 import { api } from "../utils/api";
 
-const tabs = [["all", "Tất cả tác phẩm"], ["collections", "Bộ sưu tập"], ["listed", "Đang mở bán"], ["new", "Mới phát hành"]];
+const tabs = [["collections", "Bộ sưu tập"]];
 const sorts = [["newest", "Mới nhất"], ["oldest", "Cũ nhất"], ["price_asc", "Giá thấp đến cao"], ["price_desc", "Giá cao đến thấp"], ["recent_sale", "Giao dịch gần đây"]];
 
-export default function CollectionsMarketplace() {
+export default function CollectionsMarketplace({ initialData }) {
   const router = useRouter();
   const params = useSearchParams();
   const query = params.toString();
-  const tab = params.get("tab") || "all";
+  const tab = params.get("tab") || "collections";
   const view = params.get("view") === "list" ? "list" : "grid";
   const page = Math.max(1, Number(params.get("page")) || 1);
   const search = params.get("search") || "";
   const [searchInput, setSearchInput] = useState(search);
   const [minInput, setMinInput] = useState(params.get("minPrice") || "");
   const [maxInput, setMaxInput] = useState(params.get("maxPrice") || "");
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState(initialData || null);
+  const [loading, setLoading] = useState(!initialData);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const [drawer, setDrawer] = useState(false);
@@ -65,7 +65,7 @@ export default function CollectionsMarketplace() {
   const total = data?.total || 0;
 
   return <div className="market-page">
-    <Navbar currentAccount={currentAccount} balance={balance} isCorrectNetwork={isCorrectNetwork} onNavigate={() => router.push("/gallery")} />
+    <Navbar currentAccount={currentAccount} balance={balance} isCorrectNetwork={isCorrectNetwork} onNavigate={() => router.push("/#explore")} />
     <main className="content-width market-main">
       <header className="market-heading"><span className="section-index">KRYPT / COLLECTIONS</span><h1>Khám phá bộ sưu tập.</h1><p>Khám phá những tác phẩm nghệ thuật kỹ thuật số độc đáo.</p></header>
       <div className="market-topbar"><div className="market-search"><FiSearch /><input value={searchInput} onChange={event => setSearchInput(event.target.value)} placeholder="Tìm NFT, bộ sưu tập, nghệ sĩ hoặc Token ID" aria-label="Tìm kiếm tác phẩm" />{searchInput && <button type="button" aria-label="Xóa tìm kiếm" onClick={() => setSearchInput("")}><FiX /></button>}</div>{!isCollections && <button type="button" className="market-mobile-filter" onClick={() => setDrawer(true)}><FiSliders /> Bộ lọc {selected ? `(${selected})` : ""}</button>}</div>
