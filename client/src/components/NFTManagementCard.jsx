@@ -64,11 +64,12 @@ function ContentIndicator({ verification }) {
   return <span className={`nft-manage-verification tone-${tone}`}><Icon aria-hidden="true" />{label}</span>;
 }
 
-export default function NFTManagementCard({ artwork, ownedVariant = false, pending, canManage, isLoading, getAccessToken, onManage, onViewVerification, onRetrySync }) {
+export default function NFTManagementCard({ artwork, ownedVariant = false, pending, canManage, isLoading, getAccessToken, onManage, onViewVerification, onRetrySync, onDelete }) {
   const [expanded, setExpanded] = useState(false);
   const [price, setPrice] = useState(String(artwork.price || ""));
   const [copyState, setCopyState] = useState(false);
   const [error, setError] = useState("");
+  const [deleting, setDeleting] = useState(false);
   const check = artwork.verifications?.[0];
   const minted = artwork.tokenId != null;
   const listed = minted && artwork.status === "LISTED";
@@ -86,8 +87,13 @@ export default function NFTManagementCard({ artwork, ownedVariant = false, pendi
     else setError("Giao dịch chưa hoàn tất. Hãy kiểm tra thông báo ví.");
   }
   async function copyToken() { try { await navigator.clipboard.writeText(String(artwork.tokenId)); setCopyState(true); setTimeout(() => setCopyState(false), 1800); } catch { /* Clipboard unavailable. */ } }
+  async function deleteDraft() {
+    if (!window.confirm(`Xóa "${title}"? Bản nháp và hồ sơ kiểm tra liên quan sẽ bị xóa khỏi KRYPT. Thao tác này không thể hoàn tác.`)) return;
+    setDeleting(true); setError("");
+    try { await onDelete(artwork); } catch (cause) { setError(cause.message || "Không thể xóa bản nháp."); setDeleting(false); }
+  }
   return <article className="nft-manage-card">
-    <div className="nft-manage-top"><StatusIndicator artwork={item} pending={pending} /><details className="nft-manage-menu"><summary aria-label={`Thao tác với ${title}`}><FiMoreHorizontal /></summary><div role="menu">{minted && <><Link role="menuitem" href={`/artworks/${artwork.id}`}>Xem chi tiết NFT</Link><Link role="menuitem" href={`/artworks/${artwork.id}#history`}>Lịch sử giao dịch</Link><button type="button" role="menuitem" onClick={copyToken}><FiCopy /> {copyState ? "Đã sao chép" : "Sao chép Token ID"}</button></>}{check && <button type="button" role="menuitem" onClick={() => onViewVerification(check.id)}>Xem kết quả kiểm tra</button>}{manageable && <button type="button" role="menuitem" onClick={() => setExpanded(true)}>{listed ? "Quản lý niêm yết" : "Đăng bán NFT"}</button>}{!minted && !check && <span>Chưa có thao tác khác</span>}</div></details></div>
+    <div className="nft-manage-top"><StatusIndicator artwork={item} pending={pending} /><details className="nft-manage-menu"><summary aria-label={`Thao tác với ${title}`}><FiMoreHorizontal /></summary><div role="menu">{minted && <><Link role="menuitem" href={`/artworks/${artwork.id}`}>Xem chi tiết NFT</Link><Link role="menuitem" href={`/artworks/${artwork.id}#history`}>Lịch sử giao dịch</Link><button type="button" role="menuitem" onClick={copyToken}><FiCopy /> {copyState ? "Đã sao chép" : "Sao chép Token ID"}</button></>}{check && <button type="button" role="menuitem" onClick={() => onViewVerification(check.id)}>Xem kết quả kiểm tra</button>}{manageable && <button type="button" role="menuitem" onClick={() => setExpanded(true)}>{listed ? "Quản lý niêm yết" : "Đăng bán NFT"}</button>}{!minted && !pending && !ownedVariant && onDelete && <button type="button" role="menuitem" disabled={deleting} onClick={deleteDraft}>{deleting ? "Đang xóa…" : "Xóa bản nháp"}</button>}</div></details></div>
     <ArtworkImage artwork={artwork} getAccessToken={getAccessToken} />
     <div className="nft-manage-copy"><h3 title={title}>{title}</h3><p className="nft-manage-token">{minted ? `Token #${artwork.tokenId}` : pending ? "Giao dịch mint đã gửi" : "Chưa phát hành NFT"}</p>{ownedVariant && <p className="nft-manage-artist">Nghệ sĩ: {artwork.artist?.username || artwork.artist?.walletAddress || "Chưa cập nhật"}</p>}<VerificationIndicator verification={check} /><ContentIndicator verification={check} /></div>
     <div className="nft-manage-bottom"><div className="nft-manage-value">{pending ? <span>Đang chờ blockchain xác nhận</span> : needsReview ? <span>{check?.verificationStatus === "REVIEW_REQUIRED" ? "Đang chờ xử lý" : "Cần xem kết quả kiểm tra"}</span> : listed ? <strong>{formatEthPrice(artwork.price)} ETH</strong> : minted ? <span>Chưa niêm yết</span> : <span>{artwork.verificationOnly ? "Chưa phát hành" : "Chưa ghi nhận giao dịch mint"}</span>}</div>

@@ -42,6 +42,16 @@ export class VerificationController {
     const items = await prisma.artworkVerification.findMany({ where: { userId: req.user!.userId }, orderBy: { createdAt: "desc" }, select: { id: true, artworkId: true, verificationStatus: true, verificationResult: true, contentModerationStatus: true, checkedAt: true, expiresAt: true, originalName: true, tempPath: true } });
     res.json({ verifications: items.map(({ tempPath, ...item }) => ({ ...item, hasPrivatePreview: Boolean(tempPath) })) });
   }
+  static async deleteDraft(req: AuthenticatedRequest, res: Response) {
+    try {
+      const item = await prisma.artworkVerification.findFirst({ where: { id: req.params.id, userId: req.user!.userId, artworkId: null }, select: { id: true, tempPath: true, evidence: { select: { storageKey: true } } } });
+      if (!item) { res.status(404).json({ error: "Không tìm thấy hồ sơ kiểm tra chưa phát hành của bạn." }); return; }
+      const deleted = await prisma.artworkVerification.deleteMany({ where: { id: item.id, userId: req.user!.userId, artworkId: null } });
+      if (deleted.count !== 1) { res.status(409).json({ error: "Hồ sơ đã thay đổi. Hãy tải lại trang." }); return; }
+      for (const file of [item.tempPath, ...item.evidence.map(evidence => evidence.storageKey)]) if (file) await fs.promises.unlink(file).catch(() => undefined);
+      res.json({ success: true });
+    } catch { res.status(409).json({ error: "Không thể xóa hồ sơ kiểm tra lúc này." }); }
+  }
 
   static async evidence(req: AuthenticatedRequest, res: Response) {
     const item = await own(req.params.id, req.user!.userId);

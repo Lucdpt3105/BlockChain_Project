@@ -51,6 +51,25 @@ export class ArtworksController {
       res.json({ success: true, count: artworks.length, artworks });
     } catch { res.status(500).json({ error: "Không tải được NFT của bạn." }); }
   }
+  static async deleteDraft(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const id = req.params.id;
+      const userId = req.user!.userId;
+      const paths = await prisma.$transaction(async tx => {
+        const artwork = await tx.artwork.findFirst({ where: { id, artistId: userId }, select: { id: true, tokenId: true, mintTxHash: true, seedRunId: true, transactions: { select: { id: true }, take: 1 }, seedOperations: { select: { id: true }, take: 1 } } });
+        if (!artwork) return null;
+        if (artwork.tokenId !== null || artwork.mintTxHash || artwork.seedRunId || artwork.transactions.length || artwork.seedOperations.length) throw new Error("Tác phẩm đã phát hành hoặc có giao dịch nên không thể xóa.");
+        const checks = await tx.artworkVerification.findMany({ where: { artworkId: id, userId }, select: { id: true, tempPath: true, evidence: { select: { storageKey: true } } } });
+        await tx.artworkVerification.deleteMany({ where: { artworkId: id, userId } });
+        const deleted = await tx.artwork.deleteMany({ where: { id, artistId: userId, tokenId: null, mintTxHash: null, seedRunId: null, transactions: { none: {} }, seedOperations: { none: {} } } });
+        if (deleted.count !== 1) throw new Error("Tác phẩm đã thay đổi. Hãy tải lại trang.");
+        return checks.flatMap(check => [check.tempPath, ...check.evidence.map(item => item.storageKey)].filter((value): value is string => Boolean(value)));
+      });
+      if (!paths) { res.status(404).json({ error: "Không tìm thấy bản nháp của bạn." }); return; }
+      for (const file of paths) await fs.promises.unlink(file).catch(() => undefined);
+      res.json({ success: true });
+    } catch (error: any) { res.status(409).json({ error: error.message || "Không thể xóa bản nháp." }); }
+  }
   /**
    * Pipeline Xử lý Fullstack Ảnh & Đẩy IPFS:
    * 1. Nhận file ảnh gốc từ Multer
