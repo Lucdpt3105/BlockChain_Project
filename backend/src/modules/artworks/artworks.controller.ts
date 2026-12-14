@@ -11,6 +11,8 @@ import { verifiedReceipt, parsedEvents, reconcileArtwork } from "./chainSync";
 import { readArtworkAttributes } from "./metadataReader";
 import { ArtNFTConfig } from "../../config/blockchain";
 import { currentMintedArtworkIds } from "./chainVisible";
+import { checkPublication, createVerifiedArtwork, VerificationError } from "./publicationVerification";
+import { isMintEligible } from "./verification";
 
 export class ArtworksController {
   static async mine(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -63,6 +65,12 @@ export class ArtworksController {
         return;
       }
 
+      const verification = await checkPublication(req.file.path, req.user.userId, req.file.originalname, typeof req.body.verificationId === "string" ? req.body.verificationId : undefined);
+      if (verification.artworkId) {
+        const existing = await prisma.artwork.findUnique({ where: { id: verification.artworkId } });
+        if (!existing || existing.archivedAt || existing.tokenId !== null) throw new VerificationError("Hồ sơ này đã được sử dụng.", 409);
+        res.json({ success: true, artwork: existing, metadataUri: existing.metadataIpfsCid }); return;
+      }
       console.log(`[Upload] Processing artwork "${title}" by user ${req.user.userId}...`);
 
       // 1. Sharp xử lý ảnh thumbnail
@@ -110,23 +118,11 @@ export class ArtworksController {
 
       // 5. Lưu bản ghi vào PostgreSQL
       phase = "database";
-      const artwork = await prisma.artwork.create({
-        data: {
-          title: title.trim(),
-          description: description || "",
-          price: numericPrice,
-          thumbnailUrl,
-          originalIpfsCid,
-          metadataIpfsCid,
-          status: exhibition ? ArtworkStatus.DRAFT : ArtworkStatus.PENDING,
-          artistId: req.user.userId,
-          ownerId: req.user.userId,
-        },
-        include: {
-          artist: {
-            select: { id: true, walletAddress: true, username: true, avatarUrl: true },
-          },
-        },
+      const artwork = await createVerifiedArtwork(verification.id, {
+        title: title.trim(), description: description || "", price: numericPrice,
+        thumbnailUrl, originalIpfsCid, metadataIpfsCid,
+        status: exhibition ? ArtworkStatus.DRAFT : ArtworkStatus.PENDING,
+        artistId: req.user.userId, ownerId: req.user.userId,
       });
 
       console.log(`[Upload] Artwork created successfully with DB ID: ${artwork.id}, Metadata URI: ${metadataUri}`);
@@ -141,6 +137,7 @@ export class ArtworksController {
         thumbnailUrl,
       });
     } catch (error: any) {
+      if (error instanceof VerificationError) { res.status(error.status).json({ error: error.message }); return; }
       console.error(`[Upload] Failed during ${phase}:`, error);
       const messages = {
         image: "Không xử lý được ảnh. Hãy chọn ảnh JPG, PNG, WEBP hoặc GIF hợp lệ.",
@@ -159,6 +156,8 @@ export class ArtworksController {
       const artwork = await prisma.artwork.findUnique({ where: { id: req.params.id } });
       if (!artwork || artwork.artistId !== req.user.userId || artwork.archivedAt) { res.status(404).json({ error: "Không tìm thấy tác phẩm của bạn." }); return; }
       if (artwork.tokenId !== null || artwork.status !== ArtworkStatus.DRAFT || !artwork.metadataIpfsCid) { res.status(409).json({ error: "Tác phẩm không ở trạng thái chờ tạo NFT." }); return; }
+      const check = await prisma.artworkVerification.findUnique({ where: { artworkId: artwork.id } });
+      if (!check || !isMintEligible(check)) { res.status(403).json({ error: "Tác phẩm chưa qua kiểm tra ảnh trùng và nội dung. Hãy kiểm tra ảnh trước khi tạo NFT." }); return; }
       res.json({ success: true, artwork, metadataUri: artwork.metadataIpfsCid });
     } catch { res.status(500).json({ error: "Không chuẩn bị được NFT." }); }
   }
@@ -175,6 +174,8 @@ export class ArtworksController {
       const { id } = req.params;
       const artwork = await prisma.artwork.findUnique({ where: { id } });
       if (!artwork || artwork.artistId !== req.user?.userId) { res.status(403).json({ error: "Không có quyền xác nhận tác phẩm." }); return; }
+      const verification = await prisma.artworkVerification.findUnique({ where: { artworkId: id } });
+      if (!verification || !isMintEligible(verification)) { res.status(403).json({ error: "Tác phẩm chưa đạt kiểm tra ảnh." }); return; }
       const nft = getArtNFTContract();
       const receipt = await verifiedReceipt(req.body.txHash, String(nft.target));
       if (receipt.from.toLowerCase() !== req.user.walletAddress) throw new Error("Giao dịch không thuộc ví đang đăng nhập.");

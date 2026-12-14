@@ -46,6 +46,9 @@ model User {
   refreshTokens RefreshToken[]
   authTokens AuthToken[]
   collections  Collection[]
+  verifications ArtworkVerification[]
+  evidence AuthorshipEvidence[]
+  moderationDecisions ModerationDecision[]
 }
 
 model AuthToken {
@@ -100,6 +103,9 @@ model Artwork {
   seedRun         SeedRun?       @relation(fields: [seedRunId], references: [id])
   seedIndex       Int?
   seedOperations  SeedOperation[]
+  fingerprint ArtworkFingerprint?
+  verifications ArtworkVerification[]
+  verificationMatches VerificationMatch[]
 
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
@@ -182,5 +188,137 @@ model SeedOperation {
   @@unique([seedRunId, operationKey])
   @@unique([seedRunId, txHash])
   @@index([artworkId])
+}
+
+
+enum VerificationStatus {
+  CHECKING
+  PASSED
+  REVIEW_REQUIRED
+  APPROVED
+  REJECTED
+  FAILED
+}
+
+enum VerificationResult {
+  PASSED
+  EXACT_DUPLICATE
+  HIGH_SIMILARITY
+  POTENTIAL_DUPLICATE
+  FAILED
+}
+
+enum ContentModerationStatus {
+  NOT_CHECKED
+  PENDING
+  PASSED
+  FLAGGED
+  BLOCKED
+  FAILED
+}
+
+model ArtworkFingerprint {
+  id String @id @default(uuid())
+  artworkId String @unique
+  artwork Artwork @relation(fields: [artworkId], references: [id], onDelete: Cascade)
+  sha256 String @db.Char(64)
+  pHash String @db.Char(16)
+  algorithmVersion String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([sha256])
+}
+
+model ArtworkVerification {
+  id String @id @default(uuid())
+  artworkId String? @unique
+  artwork Artwork? @relation(fields: [artworkId], references: [id], onDelete: SetNull)
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sha256 String @db.Char(64)
+  pHash String @db.Char(16)
+  algorithmVersion String
+  verificationStatus VerificationStatus
+  verificationResult VerificationResult
+  contentModerationStatus ContentModerationStatus @default(NOT_CHECKED)
+  drawingScore Float?
+  neutralScore Float?
+  sexyScore Float?
+  hentaiScore Float?
+  pornScore Float?
+  explicitScore Float?
+  moderationModelName String?
+  moderationModelVersion String?
+  moderationPolicyVersion String?
+  moderationSha256 String? @db.Char(64)
+  moderationReason String?
+  moderationCheckedAt DateTime?
+  moderationReviewedById String?
+  moderationReviewedAt DateTime?
+  moderationReviewNote String?
+  tempPath String?
+  originalName String?
+  checkedAt DateTime @default(now())
+  expiresAt DateTime
+  declarationVersion String?
+  declarationText String?
+  declaredAt DateTime?
+  declarationWalletAddress String?
+  declarationNonce String? @unique
+  declarationDeadline DateTime?
+  declarationSignature String?
+  declarationSignedAt DateTime?
+  reviewedById String?
+  reviewReason String?
+  reviewedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  matches VerificationMatch[]
+  evidence AuthorshipEvidence[]
+  moderationDecisions ModerationDecision[]
+  @@index([userId, createdAt])
+  @@index([expiresAt])
+  @@index([contentModerationStatus, createdAt])
+  @@index([moderationSha256])
+}
+
+model ModerationDecision {
+  id String @id @default(uuid())
+  verificationId String
+  verification ArtworkVerification @relation(fields: [verificationId], references: [id], onDelete: Cascade)
+  reviewerId String
+  reviewer User @relation(fields: [reviewerId], references: [id])
+  decision VerificationStatus
+  reason String
+  createdAt DateTime @default(now())
+  @@index([verificationId, createdAt])
+  @@index([reviewerId])
+}
+
+model VerificationMatch {
+  id String @id @default(uuid())
+  verificationId String
+  verification ArtworkVerification @relation(fields: [verificationId], references: [id], onDelete: Cascade)
+  matchedArtworkId String
+  matchedArtwork Artwork @relation(fields: [matchedArtworkId], references: [id], onDelete: Cascade)
+  matchType VerificationResult
+  hammingDistance Int
+  similarity Float
+  createdAt DateTime @default(now())
+  @@unique([verificationId, matchedArtworkId])
+  @@index([matchedArtworkId])
+}
+
+model AuthorshipEvidence {
+  id String @id @default(uuid())
+  verificationId String
+  verification ArtworkVerification @relation(fields: [verificationId], references: [id], onDelete: Cascade)
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  evidenceType String
+  storageKey String
+  description String?
+  createdAt DateTime @default(now())
+  @@index([verificationId])
 }
 

@@ -3,7 +3,7 @@ import path from "path";
 import fs from "fs";
 
 // Đảm bảo thư mục uploads/temp tồn tại
-const tempUploadDir = path.resolve(process.cwd(), "uploads", "temp");
+const tempUploadDir = path.resolve(process.cwd(), "private-uploads", "temp");
 if (!fs.existsSync(tempUploadDir)) {
   fs.mkdirSync(tempUploadDir, { recursive: true });
 }

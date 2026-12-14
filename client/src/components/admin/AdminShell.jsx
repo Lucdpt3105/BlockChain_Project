@@ -9,7 +9,7 @@ import { api } from "@/utils/api";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
-const navigation = [["/admin", "Tổng quan", LayoutDashboard], ["/admin/artworks", "Tác phẩm", Image], ["/admin/categories", "Danh mục", Tags], ["/admin/collections", "Bộ sưu tập", Folders], ["/admin/users", "Tài khoản", Users]];
+const navigation = [["/admin/moderation", "Kiểm duyệt ảnh", ShieldCheck], ["/admin", "Tổng quan", LayoutDashboard], ["/admin/artworks", "Tác phẩm", Image], ["/admin/categories", "Danh mục", Tags], ["/admin/collections", "Bộ sưu tập", Folders], ["/admin/users", "Tài khoản", Users]];
 
 export default function AdminShell({ children }) {
   const pathname = usePathname();

@@ -8,3 +8,6 @@ uploads/temp/*
 uploads/thumbnails/*
 !uploads/thumbnails/.gitkeep
 
+
+private-uploads/
+.venv-verification/

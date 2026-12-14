@@ -93,7 +93,32 @@ Nếu cổng `3000` hoặc `4002` đã có phiên dev khác, hãy dừng phiên 
 
 ## Các trang chính
 
-Đợt tích hợp A1/Dev giữ Creator Studio, thẻ quản lý NFT, bộ lọc/tìm kiếm và SEO của A1, đồng thời hỗ trợ tác phẩm trưng bày từ Dev. Luồng xác minh ảnh, kiểm duyệt và contract `ArtNFTAuthorized` của A1 chưa được kích hoạt trong bản này vì cần triển khai contract và cơ sở dữ liệu riêng; mã gốc vẫn có trong lịch sử A1 tại commit `ad4e89c`. Bản hiện tại tiếp tục dùng contract Sepolia và API mint đang cấu hình. Khi host, đặt `NEXT_PUBLIC_SITE_URL` thành địa chỉ HTTPS của frontend để bật canonical URL, sitemap và cho phép lập chỉ mục.
+Đợt tích hợp A1/Dev giữ Creator Studio, bộ lọc/tìm kiếm và SEO. Đã khôi phục xác minh ảnh và kiểm duyệt từ A1 `ad4e89c`: SHA-256, pHash (Python ImageHash) và NSFWJS `MobileNetV2Mid`, áp dụng cho cả trưng bày và tạo NFT. Khi host, đặt `NEXT_PUBLIC_SITE_URL` thành URL HTTPS của frontend.
+
+### Kiểm tra trùng ảnh và nội dung
+
+- Chọn ảnh trên form đăng tác phẩm để tự động kiểm tra. Ảnh trùng/tương đồng hoặc bị NSFWJS cảnh báo phải được admin xem xét trước khi đăng. Nếu kiểm tra lỗi, hệ thống không đăng ảnh.
+- Có thể gửi bằng chứng qua **Chi tiết kiểm tra / Bằng chứng**, xác nhận quyền sử dụng rồi gửi xem xét. Admin xử lý tại `/admin/moderation`, bắt buộc ghi lý do. Phê duyệt thủ công có thể cho phép ảnh bị model cảnh báo (nhằm xử lý kết quả nhận diện nhầm).
+- Khi quay lại form: chọn đúng file gốc, rồi chọn hồ sơ cũ trong danh sách để dùng kết quả đã duyệt. Hồ sơ có thời hạn 24 giờ; duyệt lại gia hạn thêm 24 giờ. File thay đổi phải kiểm tra lại.
+- Ảnh chờ duyệt lưu trong `backend/private-uploads`, không phục vụ công khai. Ảnh động hiện bị từ chối để tránh chỉ kiểm tra khung hình đầu.
+- Cơ chế này bảo vệ API đăng tác phẩm; contract Sepolia hiện tại vẫn dùng mint công khai. Chưa bật `ArtNFTAuthorized`/chữ ký mint của A1 vì cần triển khai contract mới. Model và pHash không bảo đảm nhận diện đúng 100%, và không chứng nhận bản quyền.
+- Tác phẩm cũ cần backfill dấu vân tay. Backfill chỉ lập chỉ mục chống trùng, không tự cấp kết quả kiểm duyệt cho ảnh cũ.
+
+Cài môi trường kiểm tra ảnh một lần trong thư mục `backend` (Windows):
+
+```powershell
+npm install
+python -m venv .venv-verification
+.\.venv-verification\Scripts\python.exe -m pip install -r requirements-verification.txt
+npx prisma generate
+npx prisma db push
+npm run fingerprint:backfill
+```
+
+Ở môi trường đã quản lý migration chuẩn, áp dụng migration `20261215_restore_verification` bằng `prisma migrate deploy` thay cho `db push`. Không reset database để xử lý lệch lịch sử. Linux dùng `.venv-verification/bin/python`; backend tự tìm venv này, hoặc chỉ định `VERIFICATION_PYTHON`. Venv nằm trong dự án, không cần cài thư viện Python toàn cục. NSFWJS chạy trong backend, độc lập với AI chat/Groq; CPU được hỗ trợ, lần tải model đầu có thể chậm.
+
+Kiểm thử: `cd backend; npm run test:verification` (PostgreSQL Docker local, schema riêng), `npm run test:admin`. Bộ kiểm thử verification giả lập đầu ra model để kiểm tra nhánh lỗi/cảnh báo; bộ admin chạy model thật trên ảnh tổng hợp.
+
 
 | Route | Nội dung | Render |
 | --- | --- | --- |

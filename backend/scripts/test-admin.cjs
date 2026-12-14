@@ -148,7 +148,7 @@ test('archival removes artwork from all public views without deleting NFT histor
 test('email-only users can exhibit artwork without wallet or gas', async () => {
   const { accessTokenFor } = require('../dist/modules/auth/auth.service');
   const token = accessTokenFor(secondAdmin);
-  const png = await require('sharp')({ create: { width: 32, height: 32, channels: 3, background: '#44aa88' } }).png().toBuffer();
+  const png = await require('sharp')(Buffer.from('<svg width="96" height="96"><rect width="96" height="96" fill="white"/><circle cx="24" cy="35" r="22" fill="black"/><rect x="55" y="65" width="35" height="20" fill="blue"/></svg>')).png().toBuffer();
   const form = new FormData();
   form.append('image', new Blob([png], { type: 'image/png' }), 'exhibition.png');
   form.append('title', 'Exhibition without wallet'); form.append('mode', 'exhibit');

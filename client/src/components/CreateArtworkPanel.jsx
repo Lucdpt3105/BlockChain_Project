@@ -1,5 +1,10 @@
 "use client";
 
+import { useRef, useState, useCallback, useEffect } from "react";
+import { useAuth } from "../context/AuthContext";
+import { api } from "../utils/api";
+import ArtworkVerificationFeedback from "./ArtworkVerificationFeedback";
+import VerificationDrawer from "./VerificationDrawer";
 import { FiArrowUpRight, FiX } from "react-icons/fi";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -27,6 +32,41 @@ export const CreateArtworkPanel = ({
     mode: "onBlur",
   });
   const mode = watch("mode");
+  const { getAccessToken } = useAuth();
+  const [verification, setVerification] = useState(null);
+  const [checking, setChecking] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [history, setHistory] = useState([]);
+  useEffect(() => { let active = true; getAccessToken().then(token => api("/artworks/verifications/mine", { token })).then(data => { if (active) setHistory(data.verifications.filter(item => !item.artworkId)); }).catch(() => {}); return () => { active = false; }; }, [getAccessToken]);
+  async function resume(id) {
+    if (!id) return;
+    ++generation.current; setChecking(false);
+    try { const data = await api(`/artworks/verifications/${id}`, { token: await getAccessToken() }); setVerification(data.verification); setNotice("Chọn lại đúng file gốc của hồ sơ này trước khi đăng. Nếu vừa chọn ảnh, hãy chọn hồ sơ sau đó."); } catch (error) { setNotice(error.message); }
+  }
+  const [drawer, setDrawer] = useState(false);
+  const generation = useRef(0);
+  const closeDrawer = useCallback(() => setDrawer(false), []);
+  const eligible = verification && ["PASSED", "APPROVED"].includes(verification.status) && ["PASSED", "FLAGGED", "BLOCKED"].includes(verification.moderation?.status);
+  async function checkImage(file) {
+    const version = ++generation.current;
+    setVerification(null); setNotice(""); setChecking(Boolean(file));
+    if (!file) return;
+    try {
+      if (!ALLOWED_IMAGE_TYPES.includes(file.type) || file.size > MAX_IMAGE_SIZE) throw new Error("Chọn ảnh JPG, PNG, WEBP hoặc GIF tối đa 25 MB.");
+      const body = new FormData(); body.append("image", file);
+      const result = await api("/artworks/verifications/check", { method: "POST", token: await getAccessToken(), body });
+      if (generation.current === version) setVerification(result.verification);
+    } catch (error) { if (generation.current === version) setNotice(error.message); }
+    finally { if (generation.current === version) setChecking(false); }
+  }
+  async function refreshReview(request = false) {
+    try {
+      const token = await getAccessToken();
+      if (request) await api(`/artworks/verifications/${verification.id}/review-request`, { method: "POST", token, body: { declaration: true } });
+      const result = await api(`/artworks/verifications/${verification.id}`, { token });
+      setVerification(result.verification); setNotice(request ? "Đã gửi yêu cầu. Bạn có thể bổ sung bằng chứng và cập nhật kết quả tại đây." : "Đã cập nhật kết quả.");
+    } catch (error) { setNotice(error.message); }
+  }
 
   const submit = async (values) => {
     const file = values.image?.[0];
@@ -43,7 +83,9 @@ export const CreateArtworkPanel = ({
       return;
     }
 
+    if (!eligible || checking) return;
     const formData = new FormData();
+    formData.append("verificationId", verification.id);
     formData.append("image", file);
     formData.append("title", values.title.trim());
     formData.append("description", values.description.trim());
@@ -51,19 +93,20 @@ export const CreateArtworkPanel = ({
     if (values.mode === "mint") formData.append("price", values.price.trim());
     const success = await (values.mode === "exhibit" ? onExhibit(formData) : onMint(formData));
     if (success) {
+      setVerification(null);
       reset();
       clearPreview();
       onSuccess();
     }
   };
 
-  const imageInput = register("image", { onChange: (event) => { clearErrors("image"); handleFileChange(event); } });
+  const imageInput = register("image", { onChange: (event) => { clearErrors("image"); handleFileChange(event); void checkImage(event.target.files?.[0]); } });
 
   return (
     <section className="create-panel" aria-labelledby="create-title">
       <div className="row">
         <div><span className="section-index">TẠO TÁC PHẨM</span><h2 id="create-title">Đăng tác phẩm mới</h2></div>
-        <button type="button" className="icon-button" aria-label="Đóng form đăng tác phẩm" disabled={isLoading} onClick={() => { clearPreview(); onClose(); }}><FiX /></button>
+        <button type="button" className="icon-button" aria-label="Đóng form đăng tác phẩm" disabled={isLoading || isSubmitting} onClick={() => { clearPreview(); onClose(); }}><FiX /></button>
       </div>
 
       <form onSubmit={handleSubmit(submit)} noValidate>
@@ -73,25 +116,32 @@ export const CreateArtworkPanel = ({
           <label><input type="radio" value="mint" {...register("mode")} /> Tạo NFT <small>Cần MetaMask và Sepolia ETH để trả gas</small></label>
         </fieldset>
         <label htmlFor="art-image">Ảnh tác phẩm</label>
-        <input id="art-image" type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={isLoading} {...imageInput} />
+        <input id="art-image" type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={isLoading || isSubmitting} {...imageInput} />
         {errors.image && <p className="field-error" role="alert">{errors.image.message}</p>}
         {previewUrl && <img className="upload-preview" src={previewUrl} alt="Xem trước tác phẩm đã chọn" />}
 
+        {history.length > 0 && <label>Tiếp tục hồ sơ cũ (chọn sau khi chọn ảnh)<select defaultValue="" onChange={event => resume(event.target.value)} disabled={isSubmitting || isLoading}><option value="">Chọn hồ sơ</option>{history.map(item => <option key={item.id} value={item.id}>{item.originalName} · {item.verificationStatus}</option>)}</select></label>}
+        <ArtworkVerificationFeedback verification={verification} checking={checking} onRetry={() => checkImage(watch("image")?.[0])} />
+        {notice && <p role="status">{notice}</p>}
+        {!verification && !checking && watch("image")?.[0] && <button type="button" onClick={() => checkImage(watch("image")?.[0])}>Kiểm tra lại ảnh</button>}
+        {verification && <button type="button" onClick={() => setDrawer(true)}>Chi tiết kiểm tra / Bằng chứng</button>}
+        {verification?.status === "REVIEW_REQUIRED" && <div><p>Chỉ yêu cầu xem xét nếu bạn có quyền hợp pháp sử dụng tác phẩm này.</p><button type="button" onClick={() => refreshReview(true)}>Tôi có quyền sử dụng — gửi xem xét</button><button type="button" onClick={() => refreshReview()}>Cập nhật kết quả</button></div>}
         <label htmlFor="art-title">Tên tác phẩm</label>
-        <input id="art-title" type="text" maxLength={120} disabled={isLoading} placeholder="Tên tác phẩm của bạn" {...register("title")} />
+        <input id="art-title" type="text" maxLength={120} disabled={isLoading || isSubmitting} placeholder="Tên tác phẩm của bạn" {...register("title")} />
         {errors.title && <p className="field-error" role="alert">{errors.title.message}</p>}
 
         <label htmlFor="art-description">Mô tả · tùy chọn</label>
-        <textarea id="art-description" rows={3} maxLength={1000} disabled={isLoading} placeholder="Câu chuyện hoặc thông tin về tác phẩm" {...register("description")} />
+        <textarea id="art-description" rows={3} maxLength={1000} disabled={isLoading || isSubmitting} placeholder="Câu chuyện hoặc thông tin về tác phẩm" {...register("description")} />
         {errors.description && <p className="field-error" role="alert">{errors.description.message}</p>}
 
-        {mode === "mint" && <><label htmlFor="art-price">Giá dự kiến · ETH</label><input id="art-price" type="text" inputMode="decimal" disabled={isLoading} {...register("price")} />{errors.price && <p className="field-error" role="alert">{errors.price.message}</p>}</>}
-        <button type="submit" disabled={!(mode === "exhibit" ? canExhibit : canTransact) || isLoading || isSubmitting} className="button primary">
+        {mode === "mint" && <><label htmlFor="art-price">Giá dự kiến · ETH</label><input id="art-price" type="text" inputMode="decimal" disabled={isLoading || isSubmitting} {...register("price")} />{errors.price && <p className="field-error" role="alert">{errors.price.message}</p>}</>}
+        <button type="submit" disabled={!(mode === "exhibit" ? canExhibit : canTransact) || isLoading || isSubmitting || checking || !eligible} className="button primary">
           {isLoading || isSubmitting ? "Đang xử lý…" : mode === "exhibit" ? "Đăng để trưng bày" : "Tạo NFT"}<FiArrowUpRight />
         </button>
         <p className="form-hint">{mode === "exhibit" ? "Ảnh sẽ xuất hiện trong gallery. Bạn có thể tạo NFT sau." : "Tạo NFT trước, đăng bán sau. Chỉ dùng ETH thử nghiệm."}</p>
         {mode === "mint" && !currentAccount && <button type="button" onClick={onConnect} className="text-link">Kết nối ví để tiếp tục <FiArrowUpRight /></button>}
       </form>
+    {drawer && verification && <VerificationDrawer id={verification.id} getAccessToken={getAccessToken} onClose={closeDrawer} />}
     </section>
   );
 };

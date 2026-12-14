@@ -1,3 +1,4 @@
+import { cleanExpiredUploads } from "./modules/artworks/verification";
 import express, { Request, Response } from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -64,6 +65,9 @@ app.listen(PORT, () => {
   console.log(`🖼️ [Uploads] Serving processed images at http://localhost:${PORT}/uploads`);
   console.log(`=======================================================`);
   startBlockchainListener();
+  const cleanup = () => cleanExpiredUploads().catch(() => console.error("Verification cleanup failed"));
+  void cleanup();
+  setInterval(cleanup, 60 * 60 * 1000).unref();
 });
 
 export default app;
