@@ -18,12 +18,12 @@ const creatorName = creator => creator?.username || (creator?.walletAddress ? `$
 export function MarketplaceArtworkCard({ artwork, view }) {
   const listed = artwork.status === "LISTED";
   return <Link href={`/artworks/${artwork.id}`} className={`market-card market-art-card ${view === "list" ? "is-list" : ""}`}>
-    <div className="market-card-header"><span className="market-avatar">{creatorName(artwork.artist).charAt(0).toUpperCase()}</span><span className="market-creator-name"><small>Creator</small><strong>{creatorName(artwork.artist)}</strong></span><span className="market-token">#{artwork.tokenId}</span></div>
+    <div className="market-card-header"><span className="market-avatar">{creatorName(artwork.artist).charAt(0).toUpperCase()}</span><span className="market-creator-name"><small>Creator</small><strong>{creatorName(artwork.artist)}</strong></span><span className="market-token">{artwork.tokenId ? `#${artwork.tokenId}` : "Trưng bày"}</span></div>
     <ArtworkImage src={artwork.thumbnailUrl} alt={artwork.title} />
     <div className="market-card-copy">
       <h3>{artwork.title}</h3>
       <p>{artwork.collection?.name || artwork.category?.name || "Tác phẩm độc lập"}</p>
-      <div className="market-card-foot"><span className={listed ? "market-status is-listed" : "market-status"}>{listed ? "Đang mở bán" : "Chưa mở bán"}</span><strong>{listed ? `${formatEthPrice(artwork.price)} ETH` : "—"}</strong></div>
+      <div className="market-card-foot"><span className={listed ? "market-status is-listed" : "market-status"}>{listed ? "Đang mở bán" : artwork.tokenId ? "Chưa mở bán" : "Trưng bày miễn phí"}</span><strong>{listed ? `${formatEthPrice(artwork.price)} ETH` : "—"}</strong></div>
       <span className="market-card-cta">Xem chi tiết <FiArrowUpRight /></span>
     </div>
   </Link>;
