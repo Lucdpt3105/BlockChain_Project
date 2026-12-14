@@ -197,15 +197,50 @@ export const TransactionsProvider = ({ children }) => {
     const item = artworks.find(a => a.tokenId === tokenId) || (artworkId ? { id: artworkId } : null);
     if (!item) throw new Error("Không tìm thấy tác phẩm. Hãy làm mới.");
     const { nft, market } = getContracts();
+    const listing = await market.getListing(artNft.address, tokenId);
+    if (action === "buy") {
+      if (!listing.active) throw new Error("NFT không còn được niêm yết. Hãy tải lại trang.");
+      if (listing.seller.toLowerCase() === accountRef.current) throw new Error("Bạn không thể tự mua NFT của mình.");
+      if (!listing.price.eq(ethers.utils.parseEther(String(price)))) throw new Error("Giá NFT đã thay đổi. Hãy tải lại trang trước khi mua.");
+      const balance = await getProvider().getBalance(accountRef.current);
+      if (balance.lt(listing.price)) throw new Error("Số dư ví không đủ để mua NFT này.");
+    }
     if (action === "list") {
       if (!price || ethers.utils.parseEther(price).lte(0)) throw new Error("Giá bán phải lớn hơn 0 ETH.");
+      if (listing.active) throw new Error("NFT đã được niêm yết. Hãy tải lại trang.");
       setNotice("Xác nhận cấp quyền NFT trong ví…");
       await (await nft.approve(marketplace.address, tokenId)).wait();
     }
+    if (action === "cancel" || action === "update") {
+      if (!listing.active || listing.seller.toLowerCase() !== accountRef.current) throw new Error("Niêm yết không còn thuộc ví của bạn. Hãy tải lại trang.");
+    }
+    if (action === "update" && (!price || ethers.utils.parseEther(price).lte(0))) throw new Error("Giá mới phải lớn hơn 0 ETH.");
     setNotice("Xác nhận giao dịch trong ví…");
-    const transaction = action === "list" ? await market.listItem(artNft.address, tokenId, ethers.utils.parseEther(price)) : action === "buy" ? await market.buyItem(artNft.address, tokenId, { value: ethers.utils.parseEther(price) }) : await market.cancelListing(artNft.address, tokenId);
+    const transaction = action === "list" ? await market.listItem(artNft.address, tokenId, ethers.utils.parseEther(price))
+      : action === "buy" ? await market.buyItem(artNft.address, tokenId, { value: listing.price })
+      : action === "update" ? await market.updateListingPrice(artNft.address, tokenId, ethers.utils.parseEther(price))
+      : await market.cancelListing(artNft.address, tokenId);
     localStorage.setItem(PENDING_KEY, JSON.stringify({ id: item.id, txHash: transaction.hash, kind: "sync", address: accountRef.current }));
+    setNotice("Đang chờ xác nhận trên blockchain…");
     const receipt = await transaction.wait();
+    if (receipt.status !== 1) throw new Error("Giao dịch không thành công trên blockchain.");
+    setNotice("Đang đồng bộ dữ liệu…");
+    await syncReceipt(item.id, receipt.transactionHash, "sync", token);
+  }), [artworks, getContracts, getProvider, run, syncReceipt]);
+  const transferArtwork = useCallback((tokenId, recipient, artworkId) => run(async token => {
+    if (!ethers.utils.isAddress(recipient) || recipient === ethers.constants.AddressZero) throw new Error("Địa chỉ ví nhận không hợp lệ.");
+    const item = artworks.find(a => a.tokenId === tokenId) || (artworkId ? { id: artworkId } : null);
+    if (!item) throw new Error("Không tìm thấy tác phẩm. Hãy tải lại trang.");
+    const { nft, market } = getContracts();
+    if ((await nft.ownerOf(tokenId)).toLowerCase() !== accountRef.current) throw new Error("Ví của bạn không còn sở hữu NFT này.");
+    if ((await market.getListing(artNft.address, tokenId)).active) throw new Error("Hãy hủy niêm yết trước khi chuyển NFT.");
+    setNotice("Xác nhận chuyển NFT trong ví…");
+    const transaction = await nft.transferFrom(accountRef.current, recipient, tokenId);
+    localStorage.setItem(PENDING_KEY, JSON.stringify({ id: item.id, txHash: transaction.hash, kind: "sync", address: accountRef.current }));
+    setNotice("Đang chờ xác nhận trên blockchain…");
+    const receipt = await transaction.wait();
+    if (receipt.status !== 1) throw new Error("Giao dịch chuyển NFT không thành công.");
+    setNotice("Đang đồng bộ dữ liệu…");
     await syncReceipt(item.id, receipt.transactionHash, "sync", token);
   }), [artworks, getContracts, run, syncReceipt]);
   const updateProfile = useCallback(async profile => {
@@ -229,7 +264,7 @@ export const TransactionsProvider = ({ children }) => {
     return () => { stopDiscovery(); injected.removeListener?.("accountsChanged", accountsChanged); injected.removeListener?.("chainChanged", chainChanged); };
   }, [getProvider, refreshArtworks]);
   const value = useMemo(() => ({ artworks, currentAccount, user, authStatus: status, chainId, contractsReady, isCorrectNetwork, isLoading, isRefreshing, notice, error, connectWallet, signInWithWallet, linkWallet, unlinkWallet, switchToLocalNetwork, refreshArtworks, mintArtwork, retrySync, updateProfile,
-    listArtwork: (id, price) => marketTransaction(id, "list", price), buyArtwork: (id, price, artworkId) => marketTransaction(id, "buy", price, artworkId), cancelListing: id => marketTransaction(id, "cancel"),
-  }), [artworks, currentAccount, user, status, chainId, contractsReady, isCorrectNetwork, isLoading, isRefreshing, notice, error, connectWallet, signInWithWallet, linkWallet, unlinkWallet, switchToLocalNetwork, refreshArtworks, mintArtwork, retrySync, updateProfile, marketTransaction]);
+    listArtwork: (id, price, artworkId) => marketTransaction(id, "list", price, artworkId), buyArtwork: (id, price, artworkId) => marketTransaction(id, "buy", price, artworkId), cancelListing: (id, artworkId) => marketTransaction(id, "cancel", null, artworkId), updateListingPrice: (id, price, artworkId) => marketTransaction(id, "update", price, artworkId), transferArtwork,
+  }), [artworks, currentAccount, user, status, chainId, contractsReady, isCorrectNetwork, isLoading, isRefreshing, notice, error, connectWallet, signInWithWallet, linkWallet, unlinkWallet, switchToLocalNetwork, refreshArtworks, mintArtwork, retrySync, updateProfile, marketTransaction, transferArtwork]);
   return <TransactionContext.Provider value={value}>{children}</TransactionContext.Provider>;
 };
