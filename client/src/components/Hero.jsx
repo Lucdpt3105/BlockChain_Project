@@ -3,7 +3,7 @@ import { FiArrowDown, FiArrowUpRight, FiPlus } from "react-icons/fi";
 import { SiEthereum } from "react-icons/si";
 import { shortenAddress } from "../utils/shortenAddress";
 
-export const Hero = ({ currentAccount, balance, onOpenCreate, onExplore }) => (
+export const Hero = ({ currentAccount, user, balance, onOpenCreate, onExplore }) => (
   <section className="hero" aria-labelledby="hero-title">
     <div className="hero-copy">
       <span className="network-label">Ethereum · Hardhat Local</span>
@@ -33,10 +33,10 @@ export const Hero = ({ currentAccount, balance, onOpenCreate, onExplore }) => (
           <span className="eth-ring">
             <SiEthereum />
           </span>
-          <span>{balance ? `${balance} ETH` : "ETHEREUM"}</span>
+          <span>{user?.walletAddress && currentAccount?.toLowerCase() === user.walletAddress.toLowerCase() && balance ? `${balance} ETH` : "KRYPT / DIGITAL ART"}</span>
         </div>
         <div className="wallet-art-bottom">
-          <span>{currentAccount ? shortenAddress(currentAccount) : "Ví của bạn"}</span>
+          <span>{user?.walletAddress ? shortenAddress(user.walletAddress) : "NGHỆ THUẬT · QUYỀN SỞ HỮU"}</span>
           <div>
             <strong>Không gian sở hữu.</strong>
             <FiArrowUpRight />

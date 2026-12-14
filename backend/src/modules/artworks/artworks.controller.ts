@@ -6,10 +6,18 @@ import { prisma } from "../../config/prisma";
 import { ArtworkStatus } from "@prisma/client";
 import { ethers } from "ethers";
 import fs from "fs";
-import { getArtNFTContract, getArtMarketplaceContract } from "../../config/blockchain";
+import { getArtNFTContract, getArtMarketplaceContract, provider } from "../../config/blockchain";
 import { verifiedReceipt, parsedEvents, reconcileArtwork } from "./chainSync";
+import { readArtworkAttributes } from "./metadataReader";
+import { ArtNFTConfig } from "../../config/blockchain";
 
 export class ArtworksController {
+  static async mine(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const artworks = await prisma.artwork.findMany({ where: { OR: [{ ownerId: req.user!.userId }, { artistId: req.user!.userId }] }, orderBy: { createdAt: "desc" }, include: { owner: { select: { id: true, walletAddress: true, username: true } }, artist: { select: { id: true, walletAddress: true, username: true } } } });
+      res.json({ success: true, count: artworks.length, artworks });
+    } catch { res.status(500).json({ error: "Không tải được NFT của bạn." }); }
+  }
   /**
    * Pipeline Xử lý Fullstack Ảnh & Đẩy IPFS:
    * 1. Nhận file ảnh gốc từ Multer
@@ -22,6 +30,7 @@ export class ArtworksController {
     req: AuthenticatedRequest,
     res: Response
   ): Promise<void> {
+    let phase: "image" | "storage" | "database" = "image";
     try {
       if (!req.file) {
         res.status(400).json({ error: "Vui lòng chọn file tranh/ảnh để tải lên." });
@@ -32,6 +41,7 @@ export class ArtworksController {
         res.status(401).json({ error: "Yêu cầu đăng nhập ví trước khi tạo tác phẩm." });
         return;
       }
+      if (!req.user.walletAddress) { res.status(403).json({ error: "Hãy liên kết MetaMask trước khi tạo NFT." }); return; }
 
       const { title, description, price } = req.body;
 
@@ -55,6 +65,7 @@ export class ArtworksController {
       );
 
       // 2. Tải ảnh gốc lên IPFS
+      phase = "storage";
       const originalIpfsCid = await uploadFileToIPFS(
         req.file.path,
         req.file.originalname
@@ -87,6 +98,7 @@ export class ArtworksController {
       const metadataUri = metadataIpfsCid;
 
       // 5. Lưu bản ghi vào PostgreSQL
+      phase = "database";
       const artwork = await prisma.artwork.create({
         data: {
           title,
@@ -118,10 +130,13 @@ export class ArtworksController {
         thumbnailUrl: processed.thumbnailUrl,
       });
     } catch (error: any) {
-      console.error("[Upload] Error in uploadAndPrepareMint:", error);
-      res.status(500).json({
-        error: "Lỗi trong quá trình xử lý ảnh hoặc tải lên IPFS.",
-      });
+      console.error(`[Upload] Failed during ${phase}:`, error);
+      const messages = {
+        image: "Không xử lý được ảnh. Hãy chọn ảnh JPG, PNG, WEBP hoặc GIF hợp lệ.",
+        storage: "Không lưu được ảnh hoặc metadata. Hãy kiểm tra cấu hình lưu trữ rồi thử lại.",
+        database: "Ảnh đã xử lý nhưng không lưu được tác phẩm vào cơ sở dữ liệu. Hãy thử lại.",
+      };
+      res.status(phase === "image" ? 422 : phase === "storage" ? 503 : 500).json({ error: messages[phase] });
     } finally {
       if (req.file) fs.promises.unlink(req.file.path).catch(() => undefined);
     }
@@ -135,6 +150,7 @@ export class ArtworksController {
     res: Response
   ): Promise<void> {
     try {
+      if (!req.user?.walletAddress) { res.status(403).json({ error: "Hãy liên kết ví trước khi xác nhận NFT." }); return; }
       const { id } = req.params;
       const artwork = await prisma.artwork.findUnique({ where: { id } });
       if (!artwork || artwork.artistId !== req.user?.userId) { res.status(403).json({ error: "Không có quyền xác nhận tác phẩm." }); return; }
@@ -165,13 +181,18 @@ export class ArtworksController {
 
   static async syncTransaction(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
+      if (!req.user?.walletAddress) { res.status(403).json({ error: "Hãy liên kết ví trước khi đồng bộ giao dịch." }); return; }
       const artwork = await prisma.artwork.findUnique({ where: { id: req.params.id } });
       if (!artwork?.tokenId) throw new Error("Tác phẩm chưa được mint.");
       const market = getArtMarketplaceContract();
       const nft = getArtNFTContract();
-      const receipt = await verifiedReceipt(req.body.txHash, String(market.target));
+      const submitted = await provider.getTransactionReceipt(req.body.txHash);
+      const isTransfer = submitted?.to?.toLowerCase() === String(nft.target).toLowerCase();
+      const receipt = await verifiedReceipt(req.body.txHash, String(isTransfer ? nft.target : market.target));
       if (receipt.from.toLowerCase() !== req.user?.walletAddress) throw new Error("Giao dịch không thuộc ví đang đăng nhập.");
-      const match = parsedEvents(receipt, market).some(event => ["ItemListed", "ItemSold", "ItemCanceled", "ListingPriceUpdated"].includes(event.name) && event.args.nftAddress.toLowerCase() === String(nft.target).toLowerCase() && Number(event.args.tokenId) === artwork.tokenId);
+      const match = isTransfer
+        ? parsedEvents(receipt, nft).some(event => event.name === "Transfer" && Number(event.args.tokenId) === artwork.tokenId && event.args.from.toLowerCase() === req.user!.walletAddress)
+        : parsedEvents(receipt, market).some(event => ["ItemListed", "ItemSold", "ItemCanceled", "ListingPriceUpdated"].includes(event.name) && event.args.nftAddress.toLowerCase() === String(nft.target).toLowerCase() && Number(event.args.tokenId) === artwork.tokenId);
       if (!match) throw new Error("Giao dịch không khớp tác phẩm.");
       res.json({ success: true, artwork: await reconcileArtwork(artwork.id) });
     } catch (error: any) { res.status(400).json({ error: error.message }); }
@@ -249,6 +270,10 @@ export class ArtworksController {
           owner: {
             select: { id: true, walletAddress: true, username: true, avatarUrl: true },
           },
+          collection: { select: { id: true, name: true } },
+          category: { select: { id: true, name: true } },
+          seedRun: { select: { chainId: true, nftAddress: true } },
+          seedOperations: { where: { kind: { in: ["MINT", "LIST", "BUY", "TRANSFER", "PRICE_UPDATE", "CANCEL"] } }, orderBy: { createdAt: "desc" }, select: { kind: true, txHash: true, blockNumber: true, price: true, fromAddress: true, toAddress: true, createdAt: true } },
           transactions: {
             orderBy: { createdAt: "desc" },
             include: {
@@ -264,7 +289,53 @@ export class ArtworksController {
         return;
       }
 
-      res.status(200).json({ success: true, artwork });
+      const attributes = await readArtworkAttributes(artwork.metadataIpfsCid);
+      const operationHashes = new Set(artwork.seedOperations.map(item => item.txHash));
+      const saleHashes = new Set(artwork.transactions.map(item => item.txHash));
+      const transferHistory: { kind: string; txHash: string; blockNumber: number; price: null; fromAddress: string | null; toAddress: string; createdAt: Date }[] = [];
+      const marketplaceHistory: { kind: string; txHash: string; blockNumber: number; price: string | null; fromAddress: string | null; toAddress: string | null; createdAt: Date }[] = [];
+      if (artwork.tokenId) {
+        try {
+          const nft = getArtNFTContract();
+          const market = getArtMarketplaceContract();
+          const latest = await provider.getBlockNumber();
+          const firstBlock = artwork.seedOperations.length ? Math.max(...artwork.seedOperations.map(item => item.blockNumber)) + 1 : Number(process.env.DEPLOYMENT_BLOCK || 0);
+          for (let start = firstBlock; start <= latest; start += 2000) {
+            const end = Math.min(start + 1999, latest);
+            const logs = await nft.queryFilter(nft.filters.Transfer(null, null, artwork.tokenId), start, end);
+            for (const log of logs) {
+              if (!(log instanceof ethers.EventLog) || operationHashes.has(log.transactionHash) || saleHashes.has(log.transactionHash)) continue;
+              const block = await provider.getBlock(log.blockNumber);
+              transferHistory.push({ kind: log.args.from === ethers.ZeroAddress ? "MINT" : "TRANSFER", txHash: log.transactionHash, blockNumber: log.blockNumber,
+                price: null, fromAddress: log.args.from === ethers.ZeroAddress ? null : log.args.from.toLowerCase(), toAddress: log.args.to.toLowerCase(), createdAt: new Date(Number(block?.timestamp || 0) * 1000) });
+            }
+            const marketLogs: ethers.Log[][] = await Promise.all([
+              market.queryFilter(market.filters.ItemListed(null, nft.target, artwork.tokenId), start, end),
+              market.queryFilter(market.filters.ItemCanceled(null, nft.target, artwork.tokenId), start, end),
+              market.queryFilter(market.filters.ListingPriceUpdated(null, nft.target, artwork.tokenId), start, end),
+              market.queryFilter(market.filters.ItemSold(null, null, nft.target), start, end),
+            ]);
+            for (const [index, entries] of marketLogs.entries()) for (const log of entries) {
+              if (!(log instanceof ethers.EventLog) || Number(log.args.tokenId) !== artwork.tokenId || operationHashes.has(log.transactionHash) || saleHashes.has(log.transactionHash)) continue;
+              const block = await provider.getBlock(log.blockNumber);
+              marketplaceHistory.push({ kind: ["LIST", "CANCEL", "PRICE_UPDATE", "BUY"][index], txHash: log.transactionHash, blockNumber: log.blockNumber,
+                price: log.args.price === undefined && log.args.newPrice === undefined ? null : ethers.formatEther(log.args.price ?? log.args.newPrice),
+                fromAddress: log.args.seller?.toLowerCase() || null, toAddress: log.args.buyer?.toLowerCase() || null, createdAt: new Date(Number(block?.timestamp || 0) * 1000) });
+            }
+          }
+        } catch { /* Existing database history remains available if RPC is offline. */ }
+      }
+      const history = [
+        ...artwork.seedOperations.map(item => ({ kind: item.kind, txHash: item.txHash, blockNumber: item.blockNumber, price: item.price, fromAddress: item.fromAddress, toAddress: item.toAddress, createdAt: item.createdAt })),
+        ...artwork.transactions.filter(item => !operationHashes.has(item.txHash)).map(item => ({ kind: "BUY", txHash: item.txHash, blockNumber: item.blockNumber, price: item.price, fromAddress: item.seller.walletAddress, toAddress: item.buyer.walletAddress, createdAt: item.createdAt })),
+        ...transferHistory,
+        ...marketplaceHistory,
+      ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      res.status(200).json({ success: true, artwork: {
+        ...artwork, attributes, history,
+        blockchain: { chainId: artwork.seedRun?.chainId || Number(process.env.CHAIN_ID || ArtNFTConfig.chainId || 31337), contractAddress: artwork.seedRun?.nftAddress || process.env.NFT_CONTRACT_ADDRESS || ArtNFTConfig.address,
+          mintTxHash: artwork.seedOperations.find(item => item.kind === "MINT")?.txHash || transferHistory.find(item => item.kind === "MINT")?.txHash || null },
+      } });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

@@ -1,202 +1,111 @@
-# Krypt ArtMarket
+# ArtMarket
 
-Nền tảng marketplace NFT phục vụ mục đích học tập. Bản local gồm blockchain Hardhat, PostgreSQL, Express API và React/Vite. Chatbot RAG local là **tùy chọn**: marketplace vẫn chạy khi chưa khởi động AI service, chỉ riêng chức năng chatbot sẽ báo chưa sẵn sàng.
+ArtMarket là marketplace học tập để nghệ sĩ giới thiệu tác phẩm, mint NFT, niêm yết và mua bán bằng ví Ethereum thử nghiệm. Ảnh được xử lý và metadata lưu trên IPFS hoặc local storage; thông tin hồ sơ, tác phẩm và bộ sưu tập lưu trong PostgreSQL.
 
-## Thành phần và cổng local
+## Stack
 
-| Thành phần | Địa chỉ/cổng | Bắt buộc để dùng marketplace |
-| --- | --- | --- |
-| PostgreSQL (Docker) | `127.0.0.1:5432` | Có |
-| Hardhat node | `127.0.0.1:8545` | Có |
-| Backend Express | `127.0.0.1:4002` | Có |
-| Frontend Vite | `127.0.0.1:3000` | Có |
-| llama.cpp server | `127.0.0.1:8080` | Chỉ chatbot |
-| AI service FastAPI | `127.0.0.1:8000` | Chỉ chatbot |
+- **Frontend:** Next.js App Router, React, Tailwind CSS, React Hook Form, Zod.
+- **Backend:** Node.js, Express, TypeScript, REST API.
+- **Database:** PostgreSQL, Prisma ORM.
+- **Blockchain:** Solidity, Hardhat, ethers.js, MetaMask.
+- **Trợ lý dự án:** dịch vụ AI/RAG riêng trong `ai_service/` (tùy chọn khi chạy local).
 
-Luồng gọi API là: **trình duyệt → backend → AI service → llama.cpp**. Trình duyệt không gọi trực tiếp AI service hay llama.cpp.
+Frontend dùng Context API cho trạng thái ví/marketplace. Trang chủ, gallery, hồ sơ nghệ sĩ, tác phẩm và bộ sưu tập được render phía server khi cần dữ liệu mới; trang giới thiệu dùng ISR theo chu kỳ một giờ; các trang hướng dẫn được render tĩnh. Xác thực chữ ký ví được gọi qua Next.js Server Action. Hai form tạo tác phẩm và cập nhật hồ sơ dùng React Hook Form + Zod.
 
-## Điều kiện trước khi chạy
+## Yêu cầu môi trường
 
-- Node.js LTS và npm
-- Docker Desktop đang chạy
-- MetaMask (để ký đăng nhập và giao dịch local)
-- Python 3.12, chỉ khi muốn chạy chatbot AI
-- `llama-server` từ llama.cpp và một model GGUF, chỉ khi muốn chatbot trả lời
+- Node.js **20.9 trở lên** và npm.
+- Docker Desktop.
+- MetaMask nếu muốn thực hiện giao dịch blockchain.
 
-Mở PowerShell tại thư mục gốc của repository và cài dependencies một lần:
+## Chạy local
 
-```powershell
-Set-Location H:\Programming\BlockChain_Project
+Mỗi khối dưới đây chạy trong một terminal riêng. Tại lần cài đầu tiên, chạy `npm install --package-lock=false` trong `client`, `backend` và `smart_contract`. Lockfiles bị bỏ tracking theo yêu cầu của dự án.
 
-Set-Location .\smart_contract
-npm install
-
-Set-Location ..\backend
-npm install
-
-Set-Location ..\client
-npm install
-```
-
-## Chạy marketplace local
-
-Mở các terminal riêng và giữ chúng chạy trong suốt quá trình dùng ứng dụng. Các bước dưới đây dùng một mạng Hardhat mới; không dùng private key Hardhat trên mạng thật.
-
-### 1. Khởi động PostgreSQL
+### 1. PostgreSQL
 
 Tại thư mục gốc:
 
 ```powershell
 docker compose up -d postgres_db
-docker compose ps
 ```
 
-Không chạy `docker compose down -v` nếu muốn giữ dữ liệu local.
+Docker công bố PostgreSQL ở `127.0.0.1:5433` để tránh đụng PostgreSQL cài sẵn trên Windows. Volume `postgres_data` giữ dữ liệu giữa các lần khởi động.
 
-### 2. Khởi động và deploy blockchain local
-
-Terminal 1:
+### 2. Hardhat local chain
 
 ```powershell
-Set-Location H:\Programming\BlockChain_Project\smart_contract
+cd smart_contract
+npm install --package-lock=false
 npm run node -- --hostname 127.0.0.1
 ```
 
-Terminal 2, sau khi node đã báo lắng nghe ở cổng `8545`:
+Ở terminal khác:
 
 ```powershell
-Set-Location H:\Programming\BlockChain_Project\smart_contract
+cd smart_contract
 npm run deploy:local
 npm run export:frontend
 ```
 
-`export:frontend` cập nhật ABI và địa chỉ contract cho cả `client/` và `backend/`. Mỗi lần dừng/khởi động lại Hardhat node, blockchain local bị reset; hãy chạy lại cả hai lệnh deploy và export trước khi dùng app.
+Hardhat RPC dùng `http://127.0.0.1:8545`, chain ID `31337`. Thêm mạng này vào MetaMask và dùng một tài khoản thử nghiệm do Hardhat cung cấp.
 
-### 3. Tạo schema và chạy backend
-
-Terminal 3:
+### 3. Backend và database schema
 
 ```powershell
-Set-Location H:\Programming\BlockChain_Project\backend
+cd backend
+npm install --package-lock=false
 Copy-Item .env.example .env
 node scripts/local-prisma.cjs db push
 npm run build
 npm run dev:local
 ```
 
-`dev:local` tự dùng PostgreSQL trong container Docker của project, Hardhat tại `127.0.0.1:8545`, local storage và cổng `4002`. Vì vậy không cần sửa `DATABASE_URL`, `RPC_URL` hay contract address để chạy local theo hướng dẫn này.
+Runner local đọc credentials từ container Docker trong bộ nhớ, dùng database tại cổng `5433`, lưu file cục bộ và chạy API ở `http://127.0.0.1:4002`. Không dùng runner local này khi deploy công khai. Kiểm tra API tại `http://127.0.0.1:4002/health`.
 
-> Nếu `backend/.env` đã tồn tại, không copy đè nó. Chỉ kiểm tra hoặc bổ sung các biến AI ở phần tùy chọn bên dưới.
-
-### 4. Chạy frontend
-
-Terminal 4:
+### 4. Next.js frontend
 
 ```powershell
-Set-Location H:\Programming\BlockChain_Project\client
-npm run dev -- --host 127.0.0.1 --port 3000 --strictPort
+cd client
+npm install --package-lock=false
+Copy-Item .env.example .env.local
+npm run dev
 ```
 
-Mở [http://127.0.0.1:3000](http://127.0.0.1:3000). Vite sẽ proxy `/api` và `/uploads` đến backend tại cổng `4002`; để `VITE_API_URL` trống khi chạy local.
+Mở `http://127.0.0.1:3000`. Next.js proxy `/api` và `/uploads` sang backend local. Có thể đặt `BACKEND_API_URL` trong `client/.env.local` nếu backend chạy ở địa chỉ khác.
 
-### 5. Cấu hình MetaMask
+### 5. Trợ lý AI (tùy chọn)
 
-Thêm mạng sau và import **một test account** mà `npm run node` in ra:
+`ai_service/` là dịch vụ Python riêng. Cài các package trong `ai_service/requirements.txt`, cấu hình theo `ai_service/.env.example`, rồi chạy service theo hướng dẫn trong mã nguồn. Frontend và backend marketplace vẫn chạy được khi AI service tắt.
 
-| Trường | Giá trị |
-| --- | --- |
-| Network name | Hardhat Local |
-| RPC URL | `http://127.0.0.1:8545` |
-| Chain ID | `31337` |
-| Currency symbol | `ETH` |
+## Các trang chính
 
-Không dùng seed phrase/private key thật hoặc dùng test key này trên testnet/mainnet.
+| Route | Nội dung | Render |
+| --- | --- | --- |
+| `/` | Marketplace và kết nối ví | SSR |
+| `/gallery` | Tác phẩm đang niêm yết | SSR |
+| `/artworks/[id]` | Chi tiết tác phẩm | SSR, metadata động |
+| `/artists/[walletAddress]` | Hồ sơ nghệ sĩ | SSR |
+| `/collections` và `/collections/[id]` | Bộ sưu tập nghệ sĩ | SSR |
+| `/create` | Upload và mint NFT | Client interaction |
+| `/dashboard/profile` | Cập nhật hồ sơ | Client interaction |
+| `/about` | Giới thiệu | ISR, revalidate mỗi giờ |
+| `/how-it-works` | Hướng dẫn sử dụng | Static rendering |
 
-## Bật chatbot AI local (tùy chọn)
+## API chính
 
-Chỉ thực hiện phần này sau khi marketplace ở trên đã chạy. Hướng dẫn chi tiết nằm ở [ai_service/README.md](ai_service/README.md).
+- `GET /api/artworks`, `GET /api/artworks/:id`, `POST /api/artworks/upload`, `POST /api/artworks/:id/confirm-mint`, `POST /api/artworks/:id/sync`
+- `GET /api/users/:walletAddress`, `PUT /api/users/profile`; `GET /api/users` dành cho ADMIN.
+- `GET/POST /api/collections`, `GET/PUT/DELETE /api/collections/:id`.
+- `POST/DELETE /api/collections/:id/artworks` để thêm hoặc gỡ tác phẩm khỏi bộ sưu tập.
+- `GET /api/auth/nonce`, `POST /api/auth/verify`, `POST /api/auth/refresh`, `POST /api/auth/logout`.
 
-Tóm tắt: tạo virtual environment Python, cài `requirements.txt`, tạo index RAG, đặt cùng `AI_BOT_SHARED_SECRET` trong `ai_service/.env` và `backend/.env`, rồi chạy lần lượt llama.cpp ở cổng `8080` và FastAPI ở cổng `8000`.
+Access token JWT sống 15 phút; refresh token được lưu dạng hash trong PostgreSQL, xoay vòng khi làm mới và đặt trong cookie HttpOnly ở Next.js. Vai trò mặc định là `USER`; tài khoản `ADMIN` được quản trị trong database.
 
-Backend phải có hai biến sau (giữ `AI_BOT_URL` chỉ ở loopback):
+## Cấu hình và lưu ý
 
-```dotenv
-AI_BOT_URL=http://127.0.0.1:8000
-AI_BOT_SHARED_SECRET=<cùng giá trị với ai_service/.env>
-```
-
-Sau đó khởi động lại `npm run dev:local` để backend đọc biến mới. Kiểm tra AI service tại [http://127.0.0.1:8000/health](http://127.0.0.1:8000/health); `rag_index_ready` phải là `true`.
-
-## Kiểm tra nhanh
-
-Trước khi thao tác trên giao diện, kiểm tra các endpoint sau:
-
-```powershell
-Invoke-WebRequest http://127.0.0.1:4002/health
-Invoke-WebRequest http://127.0.0.1:3000
-```
-
-Nếu bật AI:
-
-```powershell
-Invoke-RestMethod http://127.0.0.1:8000/health
-```
-
-Để chạy test contract, dùng terminal khác trong `smart_contract/`:
-
-```powershell
-npm test
-```
-
-Integration test backend tạo artwork test, yêu cầu PostgreSQL, Hardhat node, contract đã deploy/export và backend local đang chạy:
-
-```powershell
-Set-Location H:\Programming\BlockChain_Project\backend
-npm run test:integration
-```
-
-## Khi cổng mặc định đang bận
-
-Repository có một bộ cổng tách riêng để kiểm tra, không đụng vào backend đang chạy ở `4002`:
-
-```powershell
-# Terminal backend verification
-Set-Location H:\Programming\BlockChain_Project\backend
-npm run build
-node scripts/verify-local.cjs       # API 4004
-
-# Terminal frontend verification
-Set-Location H:\Programming\BlockChain_Project\client
-$env:LOCAL_API_PORT = '4004'
-npm run dev -- --host 127.0.0.1 --port 3002 --strictPort
-```
-
-Sau đó có thể mở `http://127.0.0.1:3002`. Script integration tương ứng dùng API `4004`:
-
-```powershell
-Set-Location H:\Programming\BlockChain_Project\backend
-node scripts/verify-integration.cjs
-```
-
-## Lỗi thường gặp
-
-| Triệu chứng | Cách xử lý |
-| --- | --- |
-| Backend không kết nối DB | Bật Docker Desktop, chạy `docker compose up -d postgres_db`, rồi chạy lại `node scripts/local-prisma.cjs db push`. |
-| MetaMask báo sai mạng hoặc backend không đọc contract | Chuyển MetaMask sang chain `31337`; đảm bảo Hardhat node còn chạy, rồi deploy và export lại contract. |
-| Contract address là `null` | Chưa deploy local, hoặc quên `npm run export:frontend`. |
-| Frontend không gọi được API | Đảm bảo backend đang ở `4002`, frontend ở `3000`, và `VITE_API_URL` không được set khi chạy local. |
-| Chatbot trả 503 | Marketplace vẫn hoạt động. Kiểm tra FastAPI `8000`, llama.cpp `8080`, index RAG, và secret giống nhau ở hai file `.env`. |
-| Sau khi restart Hardhat gallery bị lệch dữ liệu | Hardhat local đã reset chain. Deploy/export lại và tạo dữ liệu mới; dữ liệu PostgreSQL cũ có thể không còn khớp chain mới. |
-
-## Cấu trúc repository
-
-```text
-smart_contract/    Hardhat, Solidity, deployment scripts
-backend/           Express + TypeScript + Prisma
-client/            React + Vite
-ai_service/        FastAPI, FAISS RAG và llama.cpp integration
-docker-compose.yml PostgreSQL local
-```
-
-Đây là cấu hình local phục vụ học tập. Triển khai công khai cần HTTPS, PostgreSQL riêng, migration được quản lý, JWT/secret mới, IPFS/Pinata thật, contract testnet và cấu hình `DEPLOYMENT_BLOCK` chính xác.
+- Không commit `.env`, khóa riêng, JWT secret hoặc Pinata credentials. Các file `.env.example` chỉ chứa cấu hình mẫu.
+- `STORAGE_MODE=local` dành cho demo offline; local simulator không tạo dữ liệu IPFS công khai.
+- Smart contract dùng local chain khi demo. Cần deploy và đặt contract address/RPC riêng trước khi dùng testnet.
+- Các thao tác marketplace phải hoàn tất giao dịch trên chain; backend xác minh receipt rồi mới đồng bộ dữ liệu.
+- Xem `Myself/Phase.md` và `Myself/Knowledge.md` để đọc kế hoạch và ghi chú thiết kế của nhóm.

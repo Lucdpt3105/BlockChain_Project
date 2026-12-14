@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import Image from "next/image";
 import { FiArrowUpRight, FiExternalLink } from "react-icons/fi";
 import { assetUrl } from "../utils/api";
 import { shortenAddress } from "../utils/shortenAddress";
@@ -15,6 +16,8 @@ export const ArtworkCard = ({
   onBuy,
   onCancel,
   onList,
+  onNeedAccess,
+  accessLabel,
 }) => {
   const [price, setPrice] = useState(artwork.price ? String(artwork.price) : "0.1");
   const isOwner = account && artwork.owner.toLowerCase() === account.toLowerCase();
@@ -24,7 +27,7 @@ export const ArtworkCard = ({
   return (
     <article className="artwork-card">
       <div className="artwork-placeholder">
-        <img src={assetUrl(artwork.thumbnailUrl)} alt={artwork.title} loading="lazy" />
+        <Image src={assetUrl(artwork.thumbnailUrl)} alt={artwork.title} fill sizes="(max-width: 640px) 100vw, (max-width: 900px) 50vw, 33vw" />
         <span className="token-number">#{artwork.tokenId}</span>
       </div>
 
@@ -59,11 +62,11 @@ export const ArtworkCard = ({
         {artwork.active && !isSeller && (
           <button
             type="button"
-            disabled={disabled || !account}
-            onClick={() => onBuy(artwork.tokenId, artwork.price)}
+            disabled={disabled}
+            onClick={() => accessLabel ? onNeedAccess() : onBuy(artwork.tokenId, artwork.price)}
             className="button primary full"
           >
-            Mua NFT <FiArrowUpRight />
+            {accessLabel || "Mua NFT"} <FiArrowUpRight />
           </button>
         )}
 

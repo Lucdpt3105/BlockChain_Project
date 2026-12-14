@@ -7,6 +7,8 @@ yarn.lock
 dist/
 build/
 .cache/
+.next/
+out/
 
 # Hardhat & Smart Contract outputs
 artifacts/

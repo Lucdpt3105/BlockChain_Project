@@ -15,12 +15,26 @@ enum ArtworkStatus {
   CANCELED
 }
 
+enum UserRole {
+  USER
+  ADMIN
+}
+
 model User {
   id           String        @id @default(uuid())
-  walletAddress String       @unique
+  walletAddress String?      @unique
+  walletLinkedAt DateTime?
+  email         String?      @unique
+  emailVerifiedAt DateTime?
+  passwordHash  String?
+  firebaseUid   String?      @unique
+  firebaseEmailEnabled Boolean @default(false)
+  facebookLinkedAt DateTime?
+  accountStatus String       @default("ACTIVE")
   username     String?
   bio          String?
   avatarUrl    String?
+  role         UserRole      @default(USER)
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
@@ -28,6 +42,34 @@ model User {
   ownedArtworks   Artwork[]  @relation("OwnerArtworks")
   soldTransactions Transaction[] @relation("SellerTransactions")
   boughtTransactions Transaction[] @relation("BuyerTransactions")
+  refreshTokens RefreshToken[]
+  authTokens AuthToken[]
+  collections  Collection[]
+}
+
+model AuthToken {
+  id        String    @id @default(uuid())
+  tokenHash String    @unique
+  purpose   String
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, purpose, expiresAt])
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  tokenHash String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, expiresAt])
 }
 
 model Artwork {
@@ -48,9 +90,20 @@ model Artwork {
   owner           User          @relation("OwnerArtworks", fields: [ownerId], references: [id])
 
   transactions    Transaction[]
+  collectionId    String?
+  collection      Collection?   @relation(fields: [collectionId], references: [id], onDelete: SetNull)
+  categoryId      String?
+  category        Category?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  seedRunId       String?
+  seedRun         SeedRun?       @relation(fields: [seedRunId], references: [id])
+  seedIndex       Int?
+  seedOperations  SeedOperation[]
 
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
+
+  @@unique([seedRunId, seedIndex])
+  @@index([categoryId])
 }
 
 model Transaction {
@@ -69,5 +122,62 @@ model Transaction {
   buyer       User      @relation("BuyerTransactions", fields: [buyerId], references: [id])
 
   createdAt   DateTime  @default(now())
+}
+
+model Collection {
+  id          String     @id @default(uuid())
+  name        String
+  description String?
+  ownerId     String
+  owner       User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  artworks    Artwork[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@unique([ownerId, name])
+  @@index([createdAt])
+}
+
+model Category {
+  id          String    @id @default(uuid())
+  slug        String    @unique
+  name        String
+  description String?
+  artworks    Artwork[]
+  createdAt   DateTime  @default(now())
+}
+
+model SeedRun {
+  id                 String          @id @default(uuid())
+  chainId            Int
+  nftAddress         String
+  marketplaceAddress String
+  deploymentBlockHash String
+  createdAt          DateTime        @default(now())
+  artworks           Artwork[]
+  operations         SeedOperation[]
+
+  @@index([chainId, nftAddress, marketplaceAddress, createdAt])
+}
+
+model SeedOperation {
+  id           String    @id @default(uuid())
+  seedRunId    String
+  seedRun      SeedRun   @relation(fields: [seedRunId], references: [id])
+  artworkId    String
+  artwork      Artwork   @relation(fields: [artworkId], references: [id])
+  operationKey String
+  kind         String
+  txHash       String
+  blockNumber  Int
+  tokenId      Int
+  price        Decimal?  @db.Decimal(36, 18)
+  fromAddress  String?
+  toAddress    String?
+  createdAt    DateTime  @default(now())
+
+  @@unique([seedRunId, operationKey])
+  @@unique([seedRunId, txHash])
+  @@index([artworkId])
 }
 

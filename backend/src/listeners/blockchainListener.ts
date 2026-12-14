@@ -1,142 +1,32 @@
-import { ethers } from "ethers";
-import { getArtMarketplaceContract } from "../config/blockchain";
 import { prisma } from "../config/prisma";
-import { ArtworkStatus } from "@prisma/client";
+import { getArtMarketplaceContract, getArtNFTContract } from "../config/blockchain";
+import { reconcileArtwork } from "../modules/artworks/chainSync";
 
-/**
- * Event Listener chạy ngầm lắng nghe các sự kiện từ Smart Contract ArtMarketplace
- * để tự động đồng bộ trạng thái vào cơ sở dữ liệu PostgreSQL.
- */
+let started = false;
+
+// Events trigger the same receipt-backed reconciliation used by API and seed.
+// Sales are upserted by their real transaction hash; no synthetic hashes are created.
 export function startBlockchainListener(): void {
+  if (started) return;
   try {
-    const marketplace = getArtMarketplaceContract();
-    console.log("[Listener] Starting Blockchain Event Listener on ArtMarketplace contract...");
-
-    // 1. Sự kiện niêm yết tranh (ItemListed)
-    marketplace.on(
-      "ItemListed",
-      async (seller: string, nftAddress: string, tokenId: bigint, price: bigint, event: any) => {
-        try {
-          const numTokenId = Number(tokenId);
-          const priceEth = ethers.formatEther(price);
-          console.log(`[Event: ItemListed] Token #${numTokenId} listed by ${seller} for ${priceEth} ETH`);
-
-          await prisma.artwork.updateMany({
-            where: { tokenId: numTokenId },
-            data: {
-              status: ArtworkStatus.LISTED,
-              price: parseFloat(priceEth),
-            },
-          });
-        } catch (err) {
-          console.error("[Listener] Error handling ItemListed event:", err);
-        }
-      }
-    );
-
-    // 2. Sự kiện mua tranh thành công (ItemSold)
-    marketplace.on(
-      "ItemSold",
-      async (
-        buyer: string,
-        seller: string,
-        nftAddress: string,
-        tokenId: bigint,
-        price: bigint,
-        event: any
-      ) => {
-        try {
-          const numTokenId = Number(tokenId);
-          const priceEth = ethers.formatEther(price);
-          const txHash = event.log?.transactionHash || `tx-${Date.now()}`;
-          const blockNumber = event.log?.blockNumber || 0;
-
-          console.log(`[Event: ItemSold] Token #${numTokenId} sold to ${buyer} for ${priceEth} ETH`);
-
-          const normalizedBuyer = buyer.toLowerCase();
-          const normalizedSeller = seller.toLowerCase();
-
-          // Đảm bảo Buyer tồn tại trong DB
-          let buyerUser = await prisma.user.findUnique({
-            where: { walletAddress: normalizedBuyer },
-          });
-          if (!buyerUser) {
-            buyerUser = await prisma.user.create({
-              data: {
-                walletAddress: normalizedBuyer,
-                username: `Collector_${normalizedBuyer.slice(2, 8)}`,
-              },
-            });
-          }
-
-          // Lấy Seller
-          const sellerUser = await prisma.user.findUnique({
-            where: { walletAddress: normalizedSeller },
-          });
-
-          // Tìm artwork theo tokenId
-          const artwork = await prisma.artwork.findFirst({
-            where: { tokenId: numTokenId },
-          });
-
-          if (artwork) {
-            // Cập nhật chủ sở hữu mới và chuyển trạng thái sang SOLD
-            await prisma.artwork.update({
-              where: { id: artwork.id },
-              data: {
-                ownerId: buyerUser.id,
-                status: ArtworkStatus.SOLD,
-              },
-            });
-
-            // Ghi lịch sử giao dịch
-            if (sellerUser) {
-              await prisma.transaction.upsert({
-                where: { txHash },
-                update: {},
-                create: {
-                  txHash,
-                  blockNumber,
-                  price: parseFloat(priceEth),
-                  artworkId: artwork.id,
-                  sellerId: sellerUser.id,
-                  buyerId: buyerUser.id,
-                },
-              });
-            }
-          }
-        } catch (err) {
-          console.error("[Listener] Error handling ItemSold event:", err);
-        }
-      }
-    );
-
-    // 3. Sự kiện hủy niêm yết (ItemCanceled)
-    marketplace.on(
-      "ItemCanceled",
-      async (seller: string, nftAddress: string, tokenId: bigint, event: any) => {
-        try {
-          const numTokenId = Number(tokenId);
-          console.log(`[Event: ItemCanceled] Token #${numTokenId} canceled by ${seller}`);
-
-          await prisma.artwork.updateMany({
-            where: { tokenId: numTokenId },
-            data: {
-              status: ArtworkStatus.CANCELED,
-            },
-          });
-        } catch (err) {
-          console.error("[Listener] Error handling ItemCanceled event:", err);
-        }
-      }
-    );
-
-    console.log("[Listener] Blockchain Event Listener initialized successfully.");
-  } catch (error: any) {
-    console.warn(
-      "[Listener] Could not start Blockchain Listener immediately (contract not deployed or RPC offline):",
-      error.message
-    );
-  }
+    const nft = getArtNFTContract();
+    const market = getArtMarketplaceContract();
+    const nftAddress = String(nft.target).toLowerCase();
+    const sync = async (token: bigint | number) => {
+      const tokenId = Number(token);
+      if (!Number.isSafeInteger(tokenId)) return;
+      try {
+        const artwork = await prisma.artwork.findUnique({ where: { tokenId } });
+        if (!artwork || await nft.tokenURI(tokenId) !== artwork.metadataIpfsCid) return;
+        await reconcileArtwork(artwork.id);
+      } catch (error) { console.error(`[Listener] Token ${tokenId}:`, error); }
+    };
+    market.on("ItemListed", (_seller, address, tokenId) => { if (String(address).toLowerCase() === nftAddress) void sync(tokenId); });
+    market.on("ItemSold", (_buyer, _seller, address, tokenId) => { if (String(address).toLowerCase() === nftAddress) void sync(tokenId); });
+    market.on("ItemCanceled", (_seller, address, tokenId) => { if (String(address).toLowerCase() === nftAddress) void sync(tokenId); });
+    market.on("ListingPriceUpdated", (_seller, address, tokenId) => { if (String(address).toLowerCase() === nftAddress) void sync(tokenId); });
+    nft.on("Transfer", (_from, _to, tokenId) => { void sync(tokenId); });
+    started = true;
+    console.log("[Listener] Marketplace and NFT events are synchronizing with PostgreSQL.");
+  } catch (error) { console.warn("[Listener] Blockchain listener unavailable:", error); }
 }
-
