@@ -41,7 +41,9 @@ export class ArtworksController {
         res.status(401).json({ error: "Yêu cầu đăng nhập ví trước khi tạo tác phẩm." });
         return;
       }
-      if (!req.user.walletAddress) { res.status(403).json({ error: "Hãy liên kết MetaMask trước khi tạo NFT." }); return; }
+      const exhibition = req.body.mode === "exhibit";
+      if (req.body.mode && !["exhibit", "mint"].includes(req.body.mode)) { res.status(400).json({ error: "Chế độ đăng tác phẩm không hợp lệ." }); return; }
+      if (!exhibition && !req.user.walletAddress) { res.status(403).json({ error: "Hãy liên kết MetaMask trước khi tạo NFT." }); return; }
 
       const { title, description, price } = req.body;
 
@@ -49,14 +51,14 @@ export class ArtworksController {
         res.status(400).json({ error: "Mô tả tối đa 2000 ký tự." }); return;
       }
 
-      if (!title || !price) {
-        res.status(400).json({ error: "Tiêu đề và giá bán là bắt buộc." });
+      if (!title || (!exhibition && !price)) {
+        res.status(400).json({ error: exhibition ? "Tiêu đề là bắt buộc." : "Tiêu đề và giá bán là bắt buộc." });
         return;
       }
 
-      const numericPrice = String(price);
-      if (typeof title !== "string" || title.trim().length > 120 || !title.trim() || !/^\d{1,18}(\.\d{1,18})?$/.test(numericPrice) || ethers.parseEther(numericPrice) <= 0n) {
-        res.status(400).json({ error: "Giá bán phải là số dương lớn hơn 0 ETH." });
+      const numericPrice = exhibition ? "0" : String(price);
+      if (typeof title !== "string" || title.trim().length > 120 || !title.trim() || (!exhibition && (!/^\d{1,18}(\.\d{1,18})?$/.test(numericPrice) || ethers.parseEther(numericPrice) <= 0n))) {
+        res.status(400).json({ error: exhibition ? "Tiêu đề tác phẩm không hợp lệ." : "Giá bán phải là số dương lớn hơn 0 ETH." });
         return;
       }
 
@@ -88,7 +90,7 @@ export class ArtworksController {
         attributes: [
           {
             trait_type: "Artist",
-            value: req.user.walletAddress,
+            value: req.user.walletAddress || req.user.userId,
           },
           {
             trait_type: "Original Filename",
@@ -115,7 +117,7 @@ export class ArtworksController {
           thumbnailUrl,
           originalIpfsCid,
           metadataIpfsCid,
-          status: ArtworkStatus.PENDING,
+          status: exhibition ? ArtworkStatus.DRAFT : ArtworkStatus.PENDING,
           artistId: req.user.userId,
           ownerId: req.user.userId,
         },
@@ -130,7 +132,7 @@ export class ArtworksController {
 
       res.status(201).json({
         success: true,
-        message: "Tải ảnh và chuẩn bị metadata IPFS thành công!",
+        message: exhibition ? "Đã đăng tác phẩm trưng bày." : "Tải ảnh và chuẩn bị metadata IPFS thành công!",
         artwork,
         metadataUri,
         metadataIpfsCid,
@@ -148,6 +150,16 @@ export class ArtworksController {
     } finally {
       if (req.file) fs.promises.unlink(req.file.path).catch(() => undefined);
     }
+  }
+
+  static async prepareMint(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      if (!req.user?.walletAddress) { res.status(403).json({ error: "Hãy liên kết MetaMask trước khi tạo NFT." }); return; }
+      const artwork = await prisma.artwork.findUnique({ where: { id: req.params.id } });
+      if (!artwork || artwork.artistId !== req.user.userId || artwork.archivedAt) { res.status(404).json({ error: "Không tìm thấy tác phẩm của bạn." }); return; }
+      if (artwork.tokenId !== null || artwork.status !== ArtworkStatus.DRAFT || !artwork.metadataIpfsCid) { res.status(409).json({ error: "Tác phẩm không ở trạng thái chờ tạo NFT." }); return; }
+      res.json({ success: true, artwork, metadataUri: artwork.metadataIpfsCid });
+    } catch { res.status(500).json({ error: "Không chuẩn bị được NFT." }); }
   }
 
   /**
@@ -236,7 +248,8 @@ export class ArtworksController {
         await reconcileArtwork(item.id);
         currentIds.push(item.id);
       }
-      whereClause.id = { in: currentIds };
+      whereClause.OR = [{ id: { in: currentIds } }, { tokenId: null, status: ArtworkStatus.DRAFT }];
+      delete whereClause.tokenId;
       if (artist) {
         whereClause.artist = {
           walletAddress: (artist as string).toLowerCase(),
@@ -292,7 +305,7 @@ export class ArtworksController {
         },
       });
 
-      if (!artwork || artwork.archivedAt || artwork.tokenId === null) {
+      if (!artwork || artwork.archivedAt || (artwork.tokenId === null && artwork.status !== ArtworkStatus.DRAFT)) {
         res.status(404).json({ error: "Không tìm thấy tác phẩm." });
         return;
       }

@@ -9,6 +9,7 @@
     "node": "hardhat node",
     "deploy:local": "hardhat ignition deploy ignition/modules/ArtMarketplace.ts --network localhost",
     "deploy:sepolia": "hardhat ignition deploy ignition/modules/ArtMarketplace.ts --network sepolia",
+    "check:sepolia-wallet": "hardhat run scripts/check-sepolia-wallet.ts --network sepolia",
     "export:frontend": "node scripts/export-frontend.mjs",
     "export:sepolia": "node scripts/export-frontend.mjs sepolia"
   },

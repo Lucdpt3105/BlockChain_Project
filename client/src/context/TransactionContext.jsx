@@ -199,6 +199,30 @@ export const TransactionsProvider = ({ children }) => {
     const receipt = await transaction.wait();
     await syncReceipt(prepared.artwork.id, receipt.transactionHash, "confirm-mint", token);
   }), [getContracts, run, syncReceipt]);
+  const exhibitArtwork = useCallback(async form => {
+    if (busy.current) return false;
+    busy.current = true; setIsLoading(true); setError("");
+    try {
+      if (!user) throw new Error("Hãy đăng nhập trước khi đăng tác phẩm.");
+      const token = await getAccessToken();
+      setNotice("Đang tải ảnh lên IPFS…");
+      await api("/artworks/upload", { method: "POST", token, body: form });
+      await refreshArtworks();
+      setNotice("Đã đăng tác phẩm trưng bày. Không có giao dịch blockchain.");
+      return true;
+    } catch (e) { setError(errorMessage(e)); return false; }
+    finally { busy.current = false; setIsLoading(false); }
+  }, [user, getAccessToken, refreshArtworks]);
+  const mintExhibitedArtwork = useCallback(id => run(async token => {
+    const prepared = await api(`/artworks/${id}/prepare-mint`, { method: "POST", token });
+    const { nft } = getContracts();
+    setNotice("Xác nhận tạo NFT trong ví…");
+    const transaction = await nft.mintArtwork(accountRef.current, prepared.metadataUri);
+    localStorage.setItem(PENDING_KEY, JSON.stringify({ id, txHash: transaction.hash, kind: "confirm-mint", address: accountRef.current }));
+    setNotice("Đang chờ blockchain xác nhận…");
+    const receipt = await transaction.wait();
+    await syncReceipt(id, receipt.transactionHash, "confirm-mint", token);
+  }), [getContracts, run, syncReceipt]);
   const marketTransaction = useCallback((tokenId, action, price, artworkId) => run(async token => {
     const item = artworks.find(a => a.tokenId === tokenId) || (artworkId ? { id: artworkId } : null);
     if (!item) throw new Error("Không tìm thấy tác phẩm. Hãy làm mới.");
@@ -269,8 +293,8 @@ export const TransactionsProvider = ({ children }) => {
     injected.on?.("chainChanged", chainChanged);
     return () => { stopDiscovery(); injected.removeListener?.("accountsChanged", accountsChanged); injected.removeListener?.("chainChanged", chainChanged); };
   }, [getProvider, refreshArtworks]);
-  const value = useMemo(() => ({ artworks, currentAccount, user, authStatus: status, chainId, contractsReady, isCorrectNetwork, isLoading, isRefreshing, notice, error, connectWallet, signInWithWallet, linkWallet, unlinkWallet, switchToLocalNetwork, refreshArtworks, mintArtwork, retrySync, updateProfile,
+  const value = useMemo(() => ({ artworks, currentAccount, user, authStatus: status, chainId, contractsReady, isCorrectNetwork, isLoading, isRefreshing, notice, error, connectWallet, signInWithWallet, linkWallet, unlinkWallet, switchToLocalNetwork, refreshArtworks, mintArtwork, exhibitArtwork, mintExhibitedArtwork, retrySync, updateProfile,
     listArtwork: (id, price, artworkId) => marketTransaction(id, "list", price, artworkId), buyArtwork: (id, price, artworkId) => marketTransaction(id, "buy", price, artworkId), cancelListing: (id, artworkId) => marketTransaction(id, "cancel", null, artworkId), updateListingPrice: (id, price, artworkId) => marketTransaction(id, "update", price, artworkId), transferArtwork,
-  }), [artworks, currentAccount, user, status, chainId, contractsReady, isCorrectNetwork, isLoading, isRefreshing, notice, error, connectWallet, signInWithWallet, linkWallet, unlinkWallet, switchToLocalNetwork, refreshArtworks, mintArtwork, retrySync, updateProfile, marketTransaction, transferArtwork]);
+  }), [artworks, currentAccount, user, status, chainId, contractsReady, isCorrectNetwork, isLoading, isRefreshing, notice, error, connectWallet, signInWithWallet, linkWallet, unlinkWallet, switchToLocalNetwork, refreshArtworks, mintArtwork, exhibitArtwork, mintExhibitedArtwork, retrySync, updateProfile, marketTransaction, transferArtwork]);
   return <TransactionContext.Provider value={value}>{children}</TransactionContext.Provider>;
 };
