@@ -12,7 +12,7 @@ export const publicUser = (user: User) => {
 };
 export const checkPassword = (password: string, hash: string) => bcrypt.compare(password, hash);
 export const accessTokenFor = (user: User) => jwt.sign(
-  { userId: user.id, walletAddress: user.walletAddress, role: user.role },
+  { userId: user.id, walletAddress: user.walletAddress, role: user.role, authVersion: user.authVersion },
   jwtSecret,
   { expiresIn: "15m" }
 );

@@ -31,6 +31,7 @@ model User {
   firebaseEmailEnabled Boolean @default(false)
   facebookLinkedAt DateTime?
   accountStatus String       @default("ACTIVE")
+  authVersion   Int          @default(0)
   username     String?
   bio          String?
   avatarUrl    String?
@@ -82,6 +83,7 @@ model Artwork {
   metadataIpfsCid String?       // Mã CID của file metadata JSON trên IPFS
   tokenId         Int?          @unique // Token ID sau khi mint trên Smart Contract
   status          ArtworkStatus @default(DRAFT)
+  archivedAt      DateTime?
   
   artistId        String
   artist          User          @relation("ArtistArtworks", fields: [artistId], references: [id])
@@ -104,6 +106,7 @@ model Artwork {
 
   @@unique([seedRunId, seedIndex])
   @@index([categoryId])
+  @@index([archivedAt])
 }
 
 model Transaction {

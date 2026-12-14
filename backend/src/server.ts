@@ -9,6 +9,7 @@ import artworksRoutes from "./modules/artworks/artworks.routes";
 import usersRoutes from "./modules/users/users.routes";
 import assistantRoutes from "./modules/assistant/assistant.routes";
 import collectionsRoutes from "./modules/collections/collections.routes";
+import adminRoutes from "./modules/admin/admin.routes";
 import { NextFunction } from "express";
 import rateLimit from "express-rate-limit";
 import { startBlockchainListener } from "./listeners/blockchainListener";
@@ -38,6 +39,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/artworks", artworksRoutes);
 app.use("/api/users", usersRoutes);
 app.use("/api/collections", collectionsRoutes);
+app.use("/api/admin", adminRoutes);
 app.use("/api/assistant", assistantRoutes);
 
 // Health check endpoint
