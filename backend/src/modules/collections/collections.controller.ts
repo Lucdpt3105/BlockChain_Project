@@ -63,7 +63,7 @@ export class CollectionsController {
       const [total, rows] = await Promise.all([
         prisma.collection.count({ where }),
         prisma.collection.findMany({ where, skip: (page - 1) * limit, take: limit, orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-          include: { owner: { select: { walletAddress: true, username: true, avatarUrl: true } }, artworks: { where: { tokenId: { not: null } }, select: { thumbnailUrl: true, price: true, status: true }, orderBy: { createdAt: "desc" } } } }),
+          include: { owner: { select: { walletAddress: true, username: true, avatarUrl: true } }, artworks: { where: { tokenId: { not: null }, archivedAt: null }, select: { thumbnailUrl: true, price: true, status: true }, orderBy: { createdAt: "desc" } } } }),
       ]);
       const collections = rows.map(({ artworks, ...collection }) => {
         const prices = artworks.filter(item => item.status === "LISTED").map(item => item.price);
@@ -82,7 +82,7 @@ export class CollectionsController {
         where: { id: req.params.id },
         include: {
           owner: { select: { walletAddress: true, username: true } },
-          artworks: { where: { tokenId: { not: null } }, orderBy: { createdAt: "desc" }, select: { id: true, title: true, thumbnailUrl: true, tokenId: true, status: true, price: true, artist: { select: { username: true, walletAddress: true, avatarUrl: true } } } },
+          artworks: { where: { tokenId: { not: null }, archivedAt: null }, orderBy: { createdAt: "desc" }, select: { id: true, title: true, thumbnailUrl: true, tokenId: true, status: true, price: true, artist: { select: { username: true, walletAddress: true, avatarUrl: true } } } },
         },
       });
       if (!collection) { res.status(404).json({ error: "Không tìm thấy bộ sưu tập." }); return; }

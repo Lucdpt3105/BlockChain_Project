@@ -59,9 +59,11 @@ export class UsersController {
         where: { walletAddress: normalizedAddress },
         include: {
           createdArtworks: {
+            where: { archivedAt: null, tokenId: { not: null } },
             orderBy: { createdAt: "desc" },
           },
           ownedArtworks: {
+            where: { archivedAt: null, tokenId: { not: null } },
             orderBy: { createdAt: "desc" },
           },
         },

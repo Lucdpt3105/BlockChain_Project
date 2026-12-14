@@ -8,6 +8,10 @@ export async function api(path, { token, body, ...options } = {}) {
     body: body ? form ? body : JSON.stringify(body) : undefined,
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || "Không kết nối được máy chủ. Hãy thử lại.");
+  if (!response.ok) {
+    const error = new Error(data.error || "Không kết nối được máy chủ. Hãy thử lại.");
+    error.status = response.status;
+    throw error;
+  }
   return data;
 }

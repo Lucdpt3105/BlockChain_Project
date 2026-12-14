@@ -89,6 +89,7 @@ Mở `http://127.0.0.1:3000`. Next.js proxy `/api` và `/uploads` sang backend l
 | `/collections` và `/collections/[id]` | Bộ sưu tập nghệ sĩ | SSR |
 | `/create` | Upload và mint NFT | Client interaction |
 | `/dashboard/profile` | Cập nhật hồ sơ | Client interaction |
+| `/admin` và `/admin/{artworks,categories,collections,users}` | Quản trị nội dung và tài khoản, Tailwind + shadcn/ui | Client interaction, API bảo vệ bằng ADMIN |
 | `/about` | Giới thiệu | ISR, revalidate mỗi giờ |
 | `/how-it-works` | Hướng dẫn sử dụng | Static rendering |
 
@@ -100,7 +101,29 @@ Mở `http://127.0.0.1:3000`. Next.js proxy `/api` và `/uploads` sang backend l
 - `POST/DELETE /api/collections/:id/artworks` để thêm hoặc gỡ tác phẩm khỏi bộ sưu tập.
 - `GET /api/auth/nonce`, `POST /api/auth/verify`, `POST /api/auth/refresh`, `POST /api/auth/logout`.
 
-Access token JWT sống 15 phút; refresh token được lưu dạng hash trong PostgreSQL, xoay vòng khi làm mới và đặt trong cookie HttpOnly ở Next.js. Vai trò mặc định là `USER`; tài khoản `ADMIN` được quản trị trong database.
+Access token JWT sống 15 phút; refresh token được lưu dạng hash trong PostgreSQL, xoay vòng khi làm mới và đặt trong cookie HttpOnly ở Next.js. Vai trò mặc định là `USER`; admin quản lý quyền và trạng thái tài khoản tại `/admin/users`.
+
+## Quản trị nội dung và tài khoản
+
+Giao diện `/admin` sử dụng **Tailwind CSS + shadcn/ui (Radix)**, có tổng quan, tìm kiếm, phân trang, form và hộp xác nhận. Bốn entity được quản trị qua `/api/admin`: Artwork, Category, Collection, User. Artwork dùng lưu trữ/khôi phục; User dùng khóa/mở khóa để bảo toàn lịch sử NFT.
+
+Khi cập nhật từ phiên bản cũ, dừng backend trước rồi chạy trong `backend`:
+
+```powershell
+node scripts/local-prisma.cjs db push --skip-generate
+npm run prisma:generate
+npm run build
+```
+
+Cấp quyền cho **một tài khoản đã đăng ký mà bạn chọn**:
+
+```powershell
+npm run admin:grant -- --local --email "email-cua-ban@example.com"
+# Hoặc: npm run admin:grant -- --local --wallet "0xDiaChiViCuaBan"
+npm run dev:local
+```
+
+Đăng nhập lại, mở `/admin` hoặc chọn **Quản trị nội dung** trong menu tài khoản. Không có mật khẩu admin mặc định. Xem [hướng dẫn CRUD, endpoint và kiểm thử](Myself/ADMIN-CRUD.md).
 
 ## Cấu hình và lưu ý
 

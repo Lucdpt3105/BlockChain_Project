@@ -9,6 +9,7 @@ export interface AuthenticatedUser {
   userId: string;
   walletAddress: string | null;
   role: UserRole;
+  authVersion?: number;
 }
 
 export function requireRoles(...allowedRoles: UserRole[]) {
@@ -41,8 +42,8 @@ export async function authMiddleware(
 
   try {
     const decoded = jwt.verify(token, JWT_SECRET) as AuthenticatedUser;
-    const user = await prisma.user.findUnique({ where: { id: decoded.userId }, select: { id: true, walletAddress: true, role: true, accountStatus: true } });
-    if (!user || user.accountStatus !== "ACTIVE") { res.status(401).json({ error: "Phiên đăng nhập không còn hợp lệ." }); return; }
+    const user = await prisma.user.findUnique({ where: { id: decoded.userId }, select: { id: true, walletAddress: true, role: true, accountStatus: true, authVersion: true } });
+    if (!user || user.accountStatus !== "ACTIVE" || (decoded.authVersion ?? 0) !== user.authVersion) { res.status(401).json({ error: "Phiên đăng nhập không còn hợp lệ." }); return; }
     req.user = { userId: user.id, walletAddress: user.walletAddress, role: user.role };
     next();
   } catch (error) {

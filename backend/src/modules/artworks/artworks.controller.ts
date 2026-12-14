@@ -45,6 +45,10 @@ export class ArtworksController {
 
       const { title, description, price } = req.body;
 
+      if (description !== undefined && (typeof description !== "string" || description.length > 2000)) {
+        res.status(400).json({ error: "Mô tả tối đa 2000 ký tự." }); return;
+      }
+
       if (!title || !price) {
         res.status(400).json({ error: "Tiêu đề và giá bán là bắt buộc." });
         return;
@@ -73,7 +77,7 @@ export class ArtworksController {
 
       // 3. Tạo metadata JSON chuẩn ERC-721
       const metadata = {
-        name: title,
+        name: title.trim(),
         description: description || "",
         image: originalIpfsCid,
         external_url: processed.thumbnailUrl,
@@ -101,7 +105,7 @@ export class ArtworksController {
       phase = "database";
       const artwork = await prisma.artwork.create({
         data: {
-          title,
+          title: title.trim(),
           description: description || "",
           price: numericPrice,
           thumbnailUrl: processed.thumbnailUrl,
@@ -205,12 +209,12 @@ export class ArtworksController {
     try {
       const { status, artist } = req.query;
 
-      const whereClause: any = { tokenId: { not: null } };
+      const whereClause: any = { tokenId: { not: null }, archivedAt: null };
       if (status) {
         if (typeof status !== "string" || !Object.values(ArtworkStatus).includes(status as ArtworkStatus)) { res.status(400).json({ error: "Trạng thái không hợp lệ." }); return; }
         whereClause.status = status as ArtworkStatus;
       }
-      const minted = await prisma.artwork.findMany({ where: { tokenId: { not: null } }, select: { id: true, tokenId: true, metadataIpfsCid: true } });
+      const minted = await prisma.artwork.findMany({ where: { tokenId: { not: null }, archivedAt: null }, select: { id: true, tokenId: true, metadataIpfsCid: true } });
       const currentIds: string[] = [];
       const localChain = process.env.STORAGE_MODE === "local" && Number(process.env.CHAIN_ID) === 31337;
       const nft = getArtNFTContract();
@@ -284,7 +288,7 @@ export class ArtworksController {
         },
       });
 
-      if (!artwork) {
+      if (!artwork || artwork.archivedAt || artwork.tokenId === null) {
         res.status(404).json({ error: "Không tìm thấy tác phẩm." });
         return;
       }

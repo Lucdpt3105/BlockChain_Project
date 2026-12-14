@@ -17,7 +17,7 @@ export async function marketplaceArtworks(req: Request, res: Response): Promise<
       || (minPrice !== null && maxPrice !== null && minPrice > maxPrice)) {
       res.status(400).json({ error: "Bộ lọc không hợp lệ." }); return;
     }
-    const where: Prisma.ArtworkWhereInput = { tokenId: { not: null } };
+    const where: Prisma.ArtworkWhereInput = { tokenId: { not: null }, archivedAt: null };
     if (query.newOnly === "1") where.createdAt = { gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) };
     if (status === "listed" || minPrice !== null || maxPrice !== null) where.status = ArtworkStatus.LISTED;
     else if (status === "unlisted") where.status = { not: ArtworkStatus.LISTED };
@@ -41,10 +41,10 @@ export async function marketplaceArtworks(req: Request, res: Response): Promise<
       .slice((page - 1) * limit, page * limit).map(item => item.id) : null;
     const [total, pageArtworks, categories, collections] = await Promise.all([
       prisma.artwork.count({ where }),
-      prisma.artwork.findMany({ where: recentIds ? { id: { in: recentIds } } : where, orderBy: [orderBy, { id: "asc" }], skip: recentIds ? 0 : (page - 1) * limit, take: limit,
+      prisma.artwork.findMany({ where: recentIds ? { ...where, id: { in: recentIds } } : where, orderBy: [orderBy, { id: "asc" }], skip: recentIds ? 0 : (page - 1) * limit, take: limit,
         include: { artist: { select: { id: true, username: true, walletAddress: true, avatarUrl: true } }, collection: { select: { id: true, name: true } }, category: { select: { id: true, name: true } } } }),
-      prisma.category.findMany({ where: { artworks: { some: { tokenId: { not: null } } } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
-      prisma.collection.findMany({ where: { artworks: { some: { tokenId: { not: null } } } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+      prisma.category.findMany({ where: { artworks: { some: { tokenId: { not: null }, archivedAt: null } } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+      prisma.collection.findMany({ where: { artworks: { some: { tokenId: { not: null }, archivedAt: null } } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     ]);
     const artworks = recentIds ? pageArtworks.sort((a, b) => recentIds.indexOf(a.id) - recentIds.indexOf(b.id)) : pageArtworks;
     res.json({ success: true, artworks, total, page, limit, pages: Math.max(1, Math.ceil(total / limit)), filters: { categories, collections } });
