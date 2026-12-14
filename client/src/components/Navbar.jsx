@@ -30,6 +30,7 @@ export const Navbar = ({ currentAccount, balance, isCorrectNetwork, onNavigate }
           {user ? <>
             <div className="account-dropdown-title">{user.username || "Thành viên KRYPT"}{user.walletAddress && <small>{shortenAddress(user.walletAddress)}</small>}</div>
             <Link href="/profile">Hồ sơ cá nhân</Link>
+            {user.role === "ADMIN" && <Link href="/admin">Quản trị nội dung</Link>}
             {!user.walletAddress && <Link href="/profile/wallet">Liên kết ví MetaMask</Link>}
             <Link href="/dashboard/collection">NFT của tôi</Link>
             <Link href="/profile/collections">Bộ sưu tập của tôi</Link>
