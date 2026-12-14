@@ -62,8 +62,8 @@ export const CreateArtworkPanel = ({
   return (
     <section className="create-panel" aria-labelledby="create-title">
       <div className="row">
-        <div><span className="section-index">TẠO TÁC PHẨM</span><h2 id="create-title">NFT mới</h2></div>
-        <button type="button" className="icon-button" aria-label="Đóng tạo NFT" disabled={isLoading} onClick={() => { clearPreview(); onClose(); }}><FiX /></button>
+        <div><span className="section-index">TẠO TÁC PHẨM</span><h2 id="create-title">Đăng tác phẩm mới</h2></div>
+        <button type="button" className="icon-button" aria-label="Đóng form đăng tác phẩm" disabled={isLoading} onClick={() => { clearPreview(); onClose(); }}><FiX /></button>
       </div>
 
       <form onSubmit={handleSubmit(submit)} noValidate>

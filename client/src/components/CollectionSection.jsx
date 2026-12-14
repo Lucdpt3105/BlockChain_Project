@@ -63,8 +63,9 @@ export const CollectionSection = ({
       <div className="artwork-grid">
         {visible.map((artwork) => (
           <ArtworkCard
-            key={artwork.tokenId}
+            key={artwork.id}
             artwork={artwork}
+            user={user}
             account={currentAccount}
             disabled={isLoading || !contractsReady}
             accessLabel={canTransact ? "" : accessLabel}
@@ -81,21 +82,17 @@ export const CollectionSection = ({
           <FiBox />
         </span>
         <h3>
-          {tab === "mine" && !user?.walletAddress
-            ? "Bộ sưu tập bắt đầu từ ví của bạn."
-            : "Chưa có tác phẩm ở đây."}
+          Chưa có tác phẩm ở đây.
         </h3>
         <p>
-          {tab === "mine" && !user?.walletAddress
-            ? "Kết nối ví để xem NFT đã sở hữu."
-            : "Tác phẩm mới sẽ xuất hiện tại đây."}
+          Tác phẩm mới sẽ xuất hiện tại đây.
         </p>
         <button
           type="button"
           className="button secondary"
           onClick={onOpenCreate}
         >
-          {tab === "mine" && !user?.walletAddress ? "Bắt đầu tạo NFT" : "Tạo NFT đầu tiên"}
+          Đăng tác phẩm đầu tiên
           <FiArrowUpRight />
         </button>
       </div>

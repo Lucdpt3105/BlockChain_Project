@@ -36,7 +36,7 @@ export function MarketplaceCollectionCard({ collection, view }) {
     <div className="market-card-copy">
       <h3>{collection.name}</h3>
       <p>{creatorName(collection.owner)}</p>
-      <div className="market-card-foot"><span>{collection.artworkCount} NFT</span><strong>{collection.floorPrice ? `Giá sàn ${formatEthPrice(collection.floorPrice)} ETH` : "Chưa mở bán"}</strong></div>
+      <div className="market-card-foot"><span>{collection.artworkCount} tác phẩm</span><strong>{collection.floorPrice ? `Giá sàn ${formatEthPrice(collection.floorPrice)} ETH` : "Chưa mở bán"}</strong></div>
       <span className="market-card-cta">Xem bộ sưu tập <FiArrowUpRight /></span>
     </div>
   </Link>;

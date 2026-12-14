@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }) {
   const { id } = await params;
   const data = await getApiData(`/artworks/${encodeURIComponent(id)}`);
-  return { title: data?.artwork?.title || "Chi tiết NFT", description: data?.artwork?.description || "Tác phẩm NFT trên KRYPT." };
+  return { title: data?.artwork?.title || "Chi tiết tác phẩm", description: data?.artwork?.description || "Tác phẩm nghệ thuật trên KRYPT." };
 }
 
 export default async function ArtworkDetailPage({ params }) {

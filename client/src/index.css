@@ -156,6 +156,12 @@ h2 { font-size: 28px; letter-spacing: -.035em; font-weight: 400; margin-top: 8px
 .icon-button:hover:not(:disabled) { background: #ffffff0c; }
 label { display: block; font-size: 14px; margin: 24px 0 8px; }
 .create-panel form p { font-size: 12px; color: #b5b7ca; margin-bottom: 16px; }
+.create-mode-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; border: 0; padding: 0; margin-top: 24px; }
+.create-mode-options legend { font-size: 14px; margin-bottom: 10px; }
+.create-mode-options label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 16px; border: 1px solid #4a506c; border-radius: 12px; cursor: pointer; }
+.create-mode-options label:has(input:checked) { border-color: #91a5ff; background: #7388e522; }
+.create-mode-options small { display: block; width: 100%; padding-left: 22px; color: #b5b7ca; line-height: 1.4; }
+@media (max-width: 560px) { .create-mode-options { grid-template-columns: 1fr; } }
 input:not(:where(.admin-control)):not([type="radio"]):not([type="checkbox"]),
 input[type="text"]:not(:where(.admin-control)),
 input[type="number"]:not(:where(.admin-control)),

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { FiArrowUpRight, FiExternalLink } from "react-icons/fi";
 import { assetUrl } from "../utils/api";
 import { shortenAddress } from "../utils/shortenAddress";
@@ -11,6 +12,7 @@ const metadataLink = (uri) => {
 
 export const ArtworkCard = ({
   artwork,
+  user,
   account,
   disabled,
   onBuy,
@@ -19,16 +21,16 @@ export const ArtworkCard = ({
   onNeedAccess,
   accessLabel,
 }) => {
-  const [price, setPrice] = useState(artwork.price ? String(artwork.price) : "0.1");
-  const isOwner = account && artwork.owner.toLowerCase() === account.toLowerCase();
-  const isSeller = account && artwork.seller.toLowerCase() === account.toLowerCase();
+  const [price, setPrice] = useState(Number(artwork.price) > 0 ? String(artwork.price) : "0.1");
+  const isOwner = Boolean((artwork.ownerId && artwork.ownerId === user?.id) || (account && artwork.owner?.toLowerCase() === account.toLowerCase()));
+  const isSeller = Boolean(account && artwork.seller?.toLowerCase() === account.toLowerCase());
   const link = metadataLink(artwork.metadataUri);
 
   return (
     <article className="artwork-card">
       <div className="artwork-placeholder">
         <Image src={assetUrl(artwork.thumbnailUrl)} alt={artwork.title} fill sizes="(max-width: 640px) 100vw, (max-width: 900px) 50vw, 33vw" />
-        <span className="token-number">#{artwork.tokenId}</span>
+        <span className="token-number">{artwork.tokenId ? `#${artwork.tokenId}` : "Trưng bày"}</span>
       </div>
 
       <div className="artwork-body">
@@ -42,8 +44,8 @@ export const ArtworkCard = ({
         </div>
 
         <p className="owner">
-          {shortenAddress(artwork.owner)}{" "}
-          <span>{artwork.active ? "Đang bán" : "Trong bộ sưu tập"}</span>
+          {artwork.artist?.username || (artwork.owner ? shortenAddress(artwork.owner) : "Nghệ sĩ KRYPT")}{" "}
+          <span>{artwork.active ? "Đang bán" : artwork.tokenId ? "Trong bộ sưu tập" : "Đang trưng bày"}</span>
         </p>
 
         <details>
@@ -81,7 +83,8 @@ export const ArtworkCard = ({
           </button>
         )}
 
-        {!artwork.active && isOwner && (
+        {!artwork.tokenId && <Link className="button secondary full" href={`/artworks/${artwork.id}`}>Xem tác phẩm</Link>}
+        {!artwork.active && isOwner && artwork.tokenId && (
           <form
             className="listing-form"
             onSubmit={(event) => {

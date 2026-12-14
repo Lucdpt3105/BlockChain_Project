@@ -9,9 +9,9 @@ import { configuredChainId, networkName } from "../utils/network";
 
 export default function BuyArtworkAction({ artwork, onSuccess }) {
   const { user } = useAuth();
-  const { currentAccount, chainId, isLoading, buyArtwork, listArtwork, cancelListing, updateListingPrice, transferArtwork, mintExhibitedArtwork, switchToLocalNetwork, error, notice } = useMarketplace();
+  const { currentAccount, chainId, isLoading, buyArtwork, listArtwork, cancelListing, updateListingPrice, transferArtwork, mintExhibitedArtwork, connectWallet, switchToLocalNetwork, error, notice } = useMarketplace();
   const [confirmBuy, setConfirmBuy] = useState(false);
-  const [price, setPrice] = useState(String(artwork.price || ""));
+  const [price, setPrice] = useState(Number(artwork.price) > 0 ? String(artwork.price) : "0.1");
   const [recipient, setRecipient] = useState("");
   const [formError, setFormError] = useState("");
   const listed = artwork.status === "LISTED";
@@ -23,7 +23,8 @@ export default function BuyArtworkAction({ artwork, onSuccess }) {
   if (!artwork.tokenId && artwork.status === "DRAFT") {
     if (artwork.artistId !== user?.id) return <p className="market-purchase-note">Tác phẩm đang trưng bày, chưa được tạo NFT hoặc mở bán.</p>;
     if (!user.walletAddress) return <Link className="button primary" href={`/profile/wallet?next=${encodeURIComponent(`/artworks/${artwork.id}`)}`}>Liên kết ví để tạo NFT</Link>;
-    if (!ready) return <p className="market-purchase-note">Kết nối ví đã liên kết trên {networkName} để tạo NFT.</p>;
+    if (!currentAccount || currentAccount.toLowerCase() !== user.walletAddress.toLowerCase()) return <div className="market-purchase-action"><p>Kết nối ví {user.walletAddress} đã liên kết để tạo NFT.</p><button type="button" className="button secondary" onClick={connectWallet}>Kết nối MetaMask</button>{error && <p className="auth-error" role="alert">{error}</p>}</div>;
+    if (chainId !== configuredChainId) return <div className="market-purchase-action"><p>Hãy chuyển MetaMask sang {networkName}.</p><button type="button" className="button secondary" onClick={switchToLocalNetwork}>Chuyển mạng</button></div>;
     return <div className="market-purchase-action"><button type="button" className="button primary" disabled={isLoading} onClick={() => action(() => mintExhibitedArtwork(artwork.id))}>Tạo NFT từ tác phẩm này</button><p>MetaMask sẽ yêu cầu xác nhận và trả gas bằng ETH thử nghiệm.</p>{error && <p className="auth-error" role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}</div>;
   }
   if (!artwork.tokenId) return <p className="market-purchase-note">NFT đang chờ xác nhận mint trên blockchain.</p>;

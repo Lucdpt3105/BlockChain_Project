@@ -96,11 +96,11 @@ Nếu cổng `3000` hoặc `4002` đã có phiên dev khác, hãy dừng phiên 
 | Route | Nội dung | Render |
 | --- | --- | --- |
 | `/` | Marketplace và kết nối ví | SSR |
-| `/gallery` | Tác phẩm đang niêm yết | SSR |
+| `/gallery` | Tác phẩm trưng bày và NFT | SSR |
 | `/artworks/[id]` | Chi tiết tác phẩm | SSR, metadata động |
 | `/artists/[walletAddress]` | Hồ sơ nghệ sĩ | SSR |
 | `/collections` và `/collections/[id]` | Bộ sưu tập nghệ sĩ | SSR |
-| `/create` | Upload và mint NFT | Client interaction |
+| `/create` | Đăng trưng bày miễn phí hoặc mint NFT | Client interaction |
 | `/dashboard/profile` | Cập nhật hồ sơ | Client interaction |
 | `/admin` và `/admin/{artworks,categories,collections,users}` | Quản trị nội dung và tài khoản, Tailwind + shadcn/ui | Client interaction, API bảo vệ bằng ADMIN |
 | `/about` | Giới thiệu | ISR, revalidate mỗi giờ |
@@ -108,13 +108,15 @@ Nếu cổng `3000` hoặc `4002` đã có phiên dev khác, hãy dừng phiên 
 
 ## API chính
 
-- `GET /api/artworks`, `GET /api/artworks/:id`, `POST /api/artworks/upload`, `POST /api/artworks/:id/confirm-mint`, `POST /api/artworks/:id/sync`
+- `GET /api/artworks`, `GET /api/artworks/:id`, `POST /api/artworks/upload`, `POST /api/artworks/:id/prepare-mint`, `POST /api/artworks/:id/confirm-mint`, `POST /api/artworks/:id/sync`
 - `GET /api/users/:walletAddress`, `PUT /api/users/profile`; `GET /api/users` dành cho ADMIN.
 - `GET/POST /api/collections`, `GET/PUT/DELETE /api/collections/:id`.
 - `POST/DELETE /api/collections/:id/artworks` để thêm hoặc gỡ tác phẩm khỏi bộ sưu tập.
 - `GET /api/auth/nonce`, `POST /api/auth/verify`, `POST /api/auth/refresh`, `POST /api/auth/logout`.
 
 Access token JWT sống 15 phút; refresh token được lưu dạng hash trong PostgreSQL, xoay vòng khi làm mới và đặt trong cookie HttpOnly ở Next.js. Vai trò mặc định là `USER`; admin quản lý quyền và trạng thái tài khoản tại `/admin/users`.
+
+Ở `/create`, chọn **Trưng bày miễn phí** để đăng ảnh khi đã đăng nhập, không cần liên kết ví hay trả gas. Ảnh và metadata được lưu trên IPFS, còn tác phẩm hiển thị công khai trong gallery với trạng thái trưng bày; chưa có token và không thể mua bán. Chủ tác phẩm có thể liên kết MetaMask rồi mở trang chi tiết để **Tạo NFT từ tác phẩm này**; sau khi giao dịch mint được xác nhận, NFT có thể được niêm yết. Chọn **Tạo NFT** trong form nếu muốn mint ngay.
 
 ## Quản trị nội dung và tài khoản
 

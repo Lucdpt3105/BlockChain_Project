@@ -38,7 +38,7 @@ export class ArtworksController {
       }
 
       if (!req.user) {
-        res.status(401).json({ error: "Yêu cầu đăng nhập ví trước khi tạo tác phẩm." });
+        res.status(401).json({ error: "Hãy đăng nhập trước khi tạo tác phẩm." });
         return;
       }
       const exhibition = req.body.mode === "exhibit";
@@ -62,7 +62,7 @@ export class ArtworksController {
         return;
       }
 
-      console.log(`[Upload] Processing artwork "${title}" by ${req.user.walletAddress}...`);
+      console.log(`[Upload] Processing artwork "${title}" by user ${req.user.userId}...`);
 
       // 1. Sharp xử lý ảnh thumbnail
       const processed = await processArtworkImage(
@@ -90,7 +90,7 @@ export class ArtworksController {
         attributes: [
           {
             trait_type: "Artist",
-            value: req.user.walletAddress || req.user.userId,
+            value: req.user.walletAddress || "Nghệ sĩ KRYPT",
           },
           {
             trait_type: "Original Filename",
@@ -225,31 +225,28 @@ export class ArtworksController {
     try {
       const { status, artist } = req.query;
 
-      const whereClause: any = { tokenId: { not: null }, archivedAt: null };
+      const whereClause: any = { archivedAt: null };
       if (status) {
         if (typeof status !== "string" || !Object.values(ArtworkStatus).includes(status as ArtworkStatus)) { res.status(400).json({ error: "Trạng thái không hợp lệ." }); return; }
         whereClause.status = status as ArtworkStatus;
       }
       const minted = await prisma.artwork.findMany({ where: { tokenId: { not: null }, archivedAt: null }, select: { id: true, tokenId: true, metadataIpfsCid: true } });
       const currentIds: string[] = [];
-      const localChain = process.env.STORAGE_MODE === "local" && Number(process.env.CHAIN_ID) === 31337;
       const nft = getArtNFTContract();
       for (const item of minted) {
-        if (localChain) {
-          // Hardhat resets independently of PostgreSQL. Preserve old rows, but do not
-          // display/reconcile a token missing from this chain or reused for another URI.
-          try {
-            if (await nft.tokenURI(item.tokenId) !== item.metadataIpfsCid) continue;
-          } catch (error: any) {
-            if (ethers.isError(error, "CALL_EXCEPTION") && error.data && nft.interface.parseError(error.data)?.name === "ERC721NonexistentToken") continue;
-            throw error;
+        try {
+          // Database rows from a previous Hardhat run or network must not appear as
+          // tokens on the configured chain, even when their numeric IDs are reused.
+          if (await nft.tokenURI(item.tokenId) !== item.metadataIpfsCid) continue;
+          await reconcileArtwork(item.id);
+          currentIds.push(item.id);
+        } catch (error: any) {
+          if (!ethers.isError(error, "CALL_EXCEPTION") || !error.data || nft.interface.parseError(error.data)?.name !== "ERC721NonexistentToken") {
+            console.warn(`[Artworks] Could not verify token ${item.tokenId}: ${error.message}`);
           }
         }
-        await reconcileArtwork(item.id);
-        currentIds.push(item.id);
       }
       whereClause.OR = [{ id: { in: currentIds } }, { tokenId: null, status: ArtworkStatus.DRAFT }];
-      delete whereClause.tokenId;
       if (artist) {
         whereClause.artist = {
           walletAddress: (artist as string).toLowerCase(),
