@@ -1,0 +1,11 @@
+Có, nhưng **đừng bắt đầu bằng việc đăng ký tất cả dịch vụ cùng lúc**. Với repo hiện tại, nhóm đã có `ArtNFT`, `ArtMarketplace`, cấu hình Hardhat cho Sepolia và lệnh `deploy:sepolia`. Việc đầu tiên là chốt một vòng giao dịch trên local: **mint → approve → list → mua → backend đồng bộ**. Sau đó mới chuyển cùng luồng đó lên Sepolia.
+
+Thứ tự mình đề xuất:
+
+1. **Rà soát contract trước khi deploy.** Chạy `npm test` trong `smart_contract`, rồi thử toàn bộ luồng bằng hai ví local. Đặc biệt kiểm tra việc chuyển NFT sau khi niêm yết, phí sàn và ví nhận phí. Sepolia là testnet nhưng contract đã deploy vẫn khó sửa trực tiếp.
+2. **Chuẩn bị Sepolia.** Nhóm cần một ví deploy riêng, RPC URL từ nhà cung cấp RPC, và Sepolia ETH từ faucet để trả gas. Sepolia là testnet phù hợp cho phát triển ứng dụng; không cần “đăng ký tài khoản Sepolia” riêng. [Ethereum networks](https://ethereum.org/developers/docs/networks/)
+3. **Deploy contract.** Cấu hình riêng `SEPOLIA_RPC_URL` và `SEPOLIA_PRIVATE_KEY`, rồi chạy `npm run deploy:sepolia`. Chỉ dùng ví thử nghiệm, giữ private key ngoài Git. Hardhat Ignition hỗ trợ đúng luồng deploy này. [Hardhat Ignition](https://hardhat.org/docs/guides/deployment/using-ignition)
+4. **Nối ứng dụng với Sepolia.** Đây là việc repo **chưa hoàn tất**: `export-frontend.mjs` hiện chỉ đọc deployment của chain `31337` và xuất `chainId: 31337`. Nếu deploy ngay, client và backend vẫn có thể trỏ về địa chỉ local. Cần sửa bước export để chọn chain `11155111`, rồi đặt `RPC_URL`, `CHAIN_ID`, địa chỉ contract và điểm bắt đầu đọc event cho backend.
+5. **Sau đó mới cấu hình Pinata** để ảnh và metadata có URI `ipfs://` truy cập được khi thử mint trên Sepolia. Backend hiện đã có mã upload Pinata; cần cấp credentials và thử đọc lại metadata từ một gateway. Pinata phục vụ **lưu trữ NFT**, không phải điều kiện để deploy contract.
+
+**Việc nhóm nên làm ngay hôm nay:** chạy test và một giao dịch local trọn luồng, phân công một người giữ ví deploy, rồi sửa script export cho Sepolia. Khi ba việc đó ổn, hãy lấy RPC, Sepolia ETH và deploy thử; Pinata có thể chuẩn bị song song trước lần mint testnet đầu tiên.

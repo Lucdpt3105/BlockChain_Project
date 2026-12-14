@@ -21,7 +21,7 @@ class LocalRetriever:
         self._chunks: list[Chunk] | None = None
 
     def ready(self) -> bool:
-        return self.settings.index_path.exists() and self.settings.chunks_path.exists()
+        return self.settings.index_path.is_file() and self.settings.chunks_path.is_file()
 
     def _load(self) -> None:
         if self._index is not None:
@@ -34,6 +34,8 @@ class LocalRetriever:
         raw_chunks = json.loads(self.settings.chunks_path.read_text(encoding="utf-8"))
         self._chunks = [Chunk(**item) for item in raw_chunks]
         self._index = faiss.read_index(str(self.settings.index_path))
+        if self._index.ntotal != len(self._chunks):
+            raise RuntimeError("RAG index and chunks have different sizes. Run ingest again.")
         self._model = SentenceTransformer(self.settings.embedding_model)
 
     def search(self, question: str) -> list[RetrievedChunk]:
@@ -44,7 +46,7 @@ class LocalRetriever:
         return [
             RetrievedChunk(self._chunks[int(index)], float(score))
             for score, index in zip(scores[0], ids[0])
-            if index >= 0
+            if index >= 0 and score >= 0.68
         ]
 
 

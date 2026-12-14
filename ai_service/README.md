@@ -76,6 +76,26 @@ Invoke-RestMethod http://127.0.0.1:8000/health
 
 Kết quả cần có `status: "ok"` và `rag_index_ready: true`. Cuối cùng khởi động lại backend bằng `npm run dev:local` để nó nhận `AI_BOT_URL` và `AI_BOT_SHARED_SECRET`.
 
+## Chuẩn bị chạy trên máy chủ Linux bằng Docker Compose
+
+Đặt file GGUF vào `ai_service/models/`. Tạo `ai_service/.env` từ `.env.example`, đặt `GGUF_FILE` đúng tên file và tạo secret dài, ngẫu nhiên. Đặt cùng secret trong biến môi trường của backend. Không đưa GGUF, `.env` hoặc index vào Git.
+
+```bash
+cd ai_service
+mkdir -p models
+docker compose build
+docker compose run --rm ai python -m app.ingest --check
+docker compose run --rm ai python -m app.ingest
+docker compose up -d
+curl http://127.0.0.1:8000/health
+```
+
+Chỉ tiếp tục khi health trả `status: "ok"`, `rag_index_ready: true` và `model_ready: true`. Lần ingest đầu cần tải embedding model và có thể mất vài phút. Dữ liệu index và cache model được giữ trong Docker volumes. Sau khi sửa `knowledge/`, chạy lại lệnh ingest và `docker compose restart ai` để nạp index mới.
+
+Nếu backend chạy **trên cùng máy chủ**, đặt `AI_BOT_URL=http://127.0.0.1:8000`. Nếu backend chạy trong Docker, kết nối nó vào cùng Docker network và dùng tên service `ai:8000`; không dùng địa chỉ loopback của container backend. Nếu backend ở nhà cung cấp khác, cần đường kết nối riêng có mã hóa và kiểm soát truy cập (ví dụ VPN/tunnel); không công bố cổng AI hoặc llama.cpp ra Internet. `AI_BOT_SHARED_SECRET` vẫn bắt buộc ở cả hai bên. File Compose chỉ bind cổng AI vào loopback máy chủ; llama.cpp chỉ nằm trong mạng Docker nội bộ.
+
+`/health` không chứa secret nhưng chỉ nên truy cập nội bộ. Nếu model chưa sẵn sàng, xem `docker compose logs llama`; nếu thiếu index, chạy lại ingest. Backend trả 503 khi AI lỗi, không ảnh hưởng các chức năng marketplace. Chạy kiểm tra nhanh không cần tải model bằng `python -m unittest discover -s tests` trong `ai_service/`.
+
 ## Kiến trúc và giới hạn
 
 ```text
