@@ -156,11 +156,11 @@ h2 { font-size: 28px; letter-spacing: -.035em; font-weight: 400; margin-top: 8px
 .icon-button:hover:not(:disabled) { background: #ffffff0c; }
 label { display: block; font-size: 14px; margin: 24px 0 8px; }
 .create-panel form p { font-size: 12px; color: #b5b7ca; margin-bottom: 16px; }
-input:not([type="radio"]):not([type="checkbox"]),
-input[type="text"],
-input[type="number"],
-input[type="search"],
-textarea {
+input:not(:where(.admin-control)):not([type="radio"]):not([type="checkbox"]),
+input[type="text"]:not(:where(.admin-control)),
+input[type="number"]:not(:where(.admin-control)),
+input[type="search"]:not(:where(.admin-control)),
+textarea:not(:where(.admin-control)) {
   width: 100%;
   min-width: 0;
   padding: 12px 16px;
@@ -171,15 +171,15 @@ textarea {
   color: #f4f3f8;
   caret-color: #a5b6ff;
 }
-input[type="file"] {
+input[type="file"]:not(:where(.admin-control)) {
   padding: 10px 12px;
   background-color: #161826;
   color: #d5d5e1;
 }
-input:not([type="radio"]):not([type="checkbox"]):focus,
-input[type="text"]:focus,
-input[type="number"]:focus,
-textarea:focus {
+input:not(:where(.admin-control)):not([type="radio"]):not([type="checkbox"]):focus,
+input[type="text"]:not(:where(.admin-control)):focus,
+input[type="number"]:not(:where(.admin-control)):focus,
+textarea:not(:where(.admin-control)):focus {
   outline: none;
   border-color: #7f99ff;
   box-shadow: 0 0 0 2px rgba(127, 153, 255, 0.25);
