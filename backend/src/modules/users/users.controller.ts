@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { ArtworkStatus } from "@prisma/client";
 import { AuthenticatedRequest } from "../../common/middlewares/auth.middleware";
 import { prisma } from "../../config/prisma";
 import { z } from "zod";
@@ -59,7 +60,7 @@ export class UsersController {
         where: { walletAddress: normalizedAddress },
         include: {
           createdArtworks: {
-            where: { archivedAt: null, tokenId: { not: null } },
+            where: { archivedAt: null, OR: [{ tokenId: { not: null } }, { tokenId: null, status: ArtworkStatus.DRAFT }] },
             orderBy: { createdAt: "desc" },
           },
           ownedArtworks: {

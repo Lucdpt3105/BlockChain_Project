@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { absoluteUrl } from "../lib/seo";
 
-export const metadata = { title: "Cách ArtMarket hoạt động" };
+export const metadata = { title: "Cách KRYPT hoạt động", ...(absoluteUrl("/how-it-works") ? { alternates: { canonical: absoluteUrl("/how-it-works") } } : {}) };
 
 export default function HowItWorksPage() {
   return (

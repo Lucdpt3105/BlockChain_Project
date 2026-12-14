@@ -29,6 +29,8 @@ router.post(
   ArtworksController.confirmMinted as any
 );
 
+router.post("/:id/prepare-mint", authMiddleware as any, ArtworksController.prepareMint as any);
+
 router.post("/:id/sync", authMiddleware as any, ArtworksController.syncTransaction as any);
 
 export default router;

@@ -4,7 +4,12 @@ export const ArtworkFormSchema = z.object({
   image: z.any(),
   title: z.string().trim().min(3, "Tên tác phẩm cần ít nhất 3 ký tự.").max(120, "Tên tác phẩm tối đa 120 ký tự."),
   description: z.string().trim().max(1000, "Mô tả tối đa 1.000 ký tự."),
-  price: z.string().trim().regex(/^(?=.*[1-9])\d+(\.\d{1,18})?$/, "Nhập giá ETH lớn hơn 0, tối đa 18 chữ số thập phân."),
+  mode: z.enum(["exhibit", "mint"]),
+  price: z.string().trim(),
+}).superRefine((values, context) => {
+  if (values.mode === "mint" && !/^(?=.*[1-9])\d+(\.\d{1,18})?$/.test(values.price)) {
+    context.addIssue({ code: "custom", path: ["price"], message: "Nhập giá ETH lớn hơn 0, tối đa 18 chữ số thập phân." });
+  }
 });
 
 export const ProfileFormSchema = z.object({

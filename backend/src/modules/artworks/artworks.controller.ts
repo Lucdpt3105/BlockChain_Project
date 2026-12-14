@@ -10,6 +10,7 @@ import { getArtNFTContract, getArtMarketplaceContract, provider } from "../../co
 import { verifiedReceipt, parsedEvents, reconcileArtwork } from "./chainSync";
 import { readArtworkAttributes } from "./metadataReader";
 import { ArtNFTConfig } from "../../config/blockchain";
+import { currentMintedArtworkIds } from "./chainVisible";
 
 export class ArtworksController {
   static async mine(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -38,10 +39,12 @@ export class ArtworksController {
       }
 
       if (!req.user) {
-        res.status(401).json({ error: "Yêu cầu đăng nhập ví trước khi tạo tác phẩm." });
+        res.status(401).json({ error: "Hãy đăng nhập trước khi tạo tác phẩm." });
         return;
       }
-      if (!req.user.walletAddress) { res.status(403).json({ error: "Hãy liên kết MetaMask trước khi tạo NFT." }); return; }
+      const exhibition = req.body.mode === "exhibit";
+      if (req.body.mode && !["exhibit", "mint"].includes(req.body.mode)) { res.status(400).json({ error: "Chế độ đăng tác phẩm không hợp lệ." }); return; }
+      if (!exhibition && !req.user.walletAddress) { res.status(403).json({ error: "Hãy liên kết MetaMask trước khi tạo NFT." }); return; }
 
       const { title, description, price } = req.body;
 
@@ -49,18 +52,18 @@ export class ArtworksController {
         res.status(400).json({ error: "Mô tả tối đa 2000 ký tự." }); return;
       }
 
-      if (!title || !price) {
-        res.status(400).json({ error: "Tiêu đề và giá bán là bắt buộc." });
+      if (!title || (!exhibition && !price)) {
+        res.status(400).json({ error: exhibition ? "Tiêu đề là bắt buộc." : "Tiêu đề và giá bán là bắt buộc." });
         return;
       }
 
-      const numericPrice = String(price);
-      if (typeof title !== "string" || title.trim().length > 120 || !title.trim() || !/^\d{1,18}(\.\d{1,18})?$/.test(numericPrice) || ethers.parseEther(numericPrice) <= 0n) {
-        res.status(400).json({ error: "Giá bán phải là số dương lớn hơn 0 ETH." });
+      const numericPrice = exhibition ? "0" : String(price);
+      if (typeof title !== "string" || title.trim().length > 120 || !title.trim() || (!exhibition && (!/^\d{1,18}(\.\d{1,18})?$/.test(numericPrice) || ethers.parseEther(numericPrice) <= 0n))) {
+        res.status(400).json({ error: exhibition ? "Tiêu đề tác phẩm không hợp lệ." : "Giá bán phải là số dương lớn hơn 0 ETH." });
         return;
       }
 
-      console.log(`[Upload] Processing artwork "${title}" by ${req.user.walletAddress}...`);
+      console.log(`[Upload] Processing artwork "${title}" by user ${req.user.userId}...`);
 
       // 1. Sharp xử lý ảnh thumbnail
       const processed = await processArtworkImage(
@@ -74,17 +77,21 @@ export class ArtworksController {
         req.file.path,
         req.file.originalname
       );
+      const thumbnailUrl = await uploadFileToIPFS(
+        processed.thumbnailPath,
+        `thumbnail-${req.file.originalname}.webp`
+      );
 
       // 3. Tạo metadata JSON chuẩn ERC-721
       const metadata = {
         name: title.trim(),
         description: description || "",
         image: originalIpfsCid,
-        external_url: processed.thumbnailUrl,
+        external_url: thumbnailUrl,
         attributes: [
           {
             trait_type: "Artist",
-            value: req.user.walletAddress,
+            value: req.user.walletAddress || "Nghệ sĩ KRYPT",
           },
           {
             trait_type: "Original Filename",
@@ -108,10 +115,10 @@ export class ArtworksController {
           title: title.trim(),
           description: description || "",
           price: numericPrice,
-          thumbnailUrl: processed.thumbnailUrl,
+          thumbnailUrl,
           originalIpfsCid,
           metadataIpfsCid,
-          status: ArtworkStatus.PENDING,
+          status: exhibition ? ArtworkStatus.DRAFT : ArtworkStatus.PENDING,
           artistId: req.user.userId,
           ownerId: req.user.userId,
         },
@@ -126,12 +133,12 @@ export class ArtworksController {
 
       res.status(201).json({
         success: true,
-        message: "Tải ảnh và chuẩn bị metadata IPFS thành công!",
+        message: exhibition ? "Đã đăng tác phẩm trưng bày." : "Tải ảnh và chuẩn bị metadata IPFS thành công!",
         artwork,
         metadataUri,
         metadataIpfsCid,
         originalIpfsCid,
-        thumbnailUrl: processed.thumbnailUrl,
+        thumbnailUrl,
       });
     } catch (error: any) {
       console.error(`[Upload] Failed during ${phase}:`, error);
@@ -144,6 +151,16 @@ export class ArtworksController {
     } finally {
       if (req.file) fs.promises.unlink(req.file.path).catch(() => undefined);
     }
+  }
+
+  static async prepareMint(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      if (!req.user?.walletAddress) { res.status(403).json({ error: "Hãy liên kết MetaMask trước khi tạo NFT." }); return; }
+      const artwork = await prisma.artwork.findUnique({ where: { id: req.params.id } });
+      if (!artwork || artwork.artistId !== req.user.userId || artwork.archivedAt) { res.status(404).json({ error: "Không tìm thấy tác phẩm của bạn." }); return; }
+      if (artwork.tokenId !== null || artwork.status !== ArtworkStatus.DRAFT || !artwork.metadataIpfsCid) { res.status(409).json({ error: "Tác phẩm không ở trạng thái chờ tạo NFT." }); return; }
+      res.json({ success: true, artwork, metadataUri: artwork.metadataIpfsCid });
+    } catch { res.status(500).json({ error: "Không chuẩn bị được NFT." }); }
   }
 
   /**
@@ -209,30 +226,13 @@ export class ArtworksController {
     try {
       const { status, artist } = req.query;
 
-      const whereClause: any = { tokenId: { not: null }, archivedAt: null };
+      const whereClause: any = { archivedAt: null };
       if (status) {
         if (typeof status !== "string" || !Object.values(ArtworkStatus).includes(status as ArtworkStatus)) { res.status(400).json({ error: "Trạng thái không hợp lệ." }); return; }
         whereClause.status = status as ArtworkStatus;
       }
-      const minted = await prisma.artwork.findMany({ where: { tokenId: { not: null }, archivedAt: null }, select: { id: true, tokenId: true, metadataIpfsCid: true } });
-      const currentIds: string[] = [];
-      const localChain = process.env.STORAGE_MODE === "local" && Number(process.env.CHAIN_ID) === 31337;
-      const nft = getArtNFTContract();
-      for (const item of minted) {
-        if (localChain) {
-          // Hardhat resets independently of PostgreSQL. Preserve old rows, but do not
-          // display/reconcile a token missing from this chain or reused for another URI.
-          try {
-            if (await nft.tokenURI(item.tokenId) !== item.metadataIpfsCid) continue;
-          } catch (error: any) {
-            if (ethers.isError(error, "CALL_EXCEPTION") && error.data && nft.interface.parseError(error.data)?.name === "ERC721NonexistentToken") continue;
-            throw error;
-          }
-        }
-        await reconcileArtwork(item.id);
-        currentIds.push(item.id);
-      }
-      whereClause.id = { in: currentIds };
+      const currentIds = await currentMintedArtworkIds();
+      whereClause.OR = [{ id: { in: currentIds } }, { tokenId: null, status: ArtworkStatus.DRAFT }];
       if (artist) {
         whereClause.artist = {
           walletAddress: (artist as string).toLowerCase(),
@@ -288,7 +288,7 @@ export class ArtworksController {
         },
       });
 
-      if (!artwork || artwork.archivedAt || artwork.tokenId === null) {
+      if (!artwork || artwork.archivedAt || (artwork.tokenId === null && artwork.status !== ArtworkStatus.DRAFT)) {
         res.status(404).json({ error: "Không tìm thấy tác phẩm." });
         return;
       }

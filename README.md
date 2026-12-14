@@ -78,16 +78,31 @@ Mở `http://127.0.0.1:3000`. Next.js proxy `/api` và `/uploads` sang backend l
 
 `ai_service/` là dịch vụ Python riêng. Cài các package trong `ai_service/requirements.txt`, cấu hình theo `ai_service/.env.example`, rồi chạy service theo hướng dẫn trong mã nguồn. Frontend và backend marketplace vẫn chạy được khi AI service tắt.
 
+Để dùng Groq khi AI local tắt hoặc lỗi, đặt `GROQ_API_KEY` trong `backend/.env` (có thể đổi `GROQ_MODEL`; mặc định `openai/gpt-oss-20b`). Backend ưu tiên AI local, sau đó gửi câu hỏi cùng đoạn tài liệu dự án liên quan tới Groq. Khóa API chỉ ở backend, không đặt trong frontend. Nếu không cấu hình Groq, widget vẫn báo AI chưa sẵn sàng khi local tắt. Tài liệu fallback nằm trong `backend/knowledge/`; cập nhật thư mục này khi sửa tài liệu gốc ở `ai_service/knowledge/`.
+
+### Chạy toàn bộ local trong một terminal (Windows)
+
+Sau khi `npm install --package-lock=false` trong `client`, `backend`, `smart_contract` và bật Docker Desktop, chạy tại thư mục gốc:
+
+```powershell
+npm run dev:local
+```
+
+Launcher tự bật PostgreSQL, Hardhat, deploy/export contract, chuẩn bị schema, build backend, rồi chạy frontend/backend. Nó chỉ bật AI nếu đã có Python `.venv`, FAISS index, `llama-server` trong PATH và file GGUF. Mở `http://127.0.0.1:3000`. Nhấn `Ctrl+C` để dừng các process ứng dụng; container PostgreSQL được giữ để dùng lần sau. Nếu AI thiếu điều kiện chạy, widget báo AI local chưa sẵn sàng. Xem [hướng dẫn AI](ai_service/README.md) để chuẩn bị thủ công.
+Nếu cổng `3000` hoặc `4002` đã có phiên dev khác, hãy dừng phiên đó trước khi chạy launcher. Khi frontend/backend được đưa lên Internet nhưng AI vẫn chỉ chạy local, widget sẽ báo AI chưa sẵn sàng trừ khi backend được cấu hình một kết nối riêng đến máy local.
+
 ## Các trang chính
+
+Đợt tích hợp A1/Dev giữ Creator Studio, thẻ quản lý NFT, bộ lọc/tìm kiếm và SEO của A1, đồng thời hỗ trợ tác phẩm trưng bày từ Dev. Luồng xác minh ảnh, kiểm duyệt và contract `ArtNFTAuthorized` của A1 chưa được kích hoạt trong bản này vì cần triển khai contract và cơ sở dữ liệu riêng; mã gốc vẫn có trong lịch sử A1 tại commit `ad4e89c`. Bản hiện tại tiếp tục dùng contract Sepolia và API mint đang cấu hình. Khi host, đặt `NEXT_PUBLIC_SITE_URL` thành địa chỉ HTTPS của frontend để bật canonical URL, sitemap và cho phép lập chỉ mục.
 
 | Route | Nội dung | Render |
 | --- | --- | --- |
 | `/` | Marketplace và kết nối ví | SSR |
-| `/gallery` | Tác phẩm đang niêm yết | SSR |
+| `/gallery` | Tác phẩm trưng bày và NFT | SSR |
 | `/artworks/[id]` | Chi tiết tác phẩm | SSR, metadata động |
 | `/artists/[walletAddress]` | Hồ sơ nghệ sĩ | SSR |
 | `/collections` và `/collections/[id]` | Bộ sưu tập nghệ sĩ | SSR |
-| `/create` | Upload và mint NFT | Client interaction |
+| `/create` | Đăng trưng bày miễn phí hoặc mint NFT | Client interaction |
 | `/dashboard/profile` | Cập nhật hồ sơ | Client interaction |
 | `/admin` và `/admin/{artworks,categories,collections,users}` | Quản trị nội dung và tài khoản, Tailwind + shadcn/ui | Client interaction, API bảo vệ bằng ADMIN |
 | `/about` | Giới thiệu | ISR, revalidate mỗi giờ |
@@ -95,13 +110,15 @@ Mở `http://127.0.0.1:3000`. Next.js proxy `/api` và `/uploads` sang backend l
 
 ## API chính
 
-- `GET /api/artworks`, `GET /api/artworks/:id`, `POST /api/artworks/upload`, `POST /api/artworks/:id/confirm-mint`, `POST /api/artworks/:id/sync`
+- `GET /api/artworks`, `GET /api/artworks/:id`, `POST /api/artworks/upload`, `POST /api/artworks/:id/prepare-mint`, `POST /api/artworks/:id/confirm-mint`, `POST /api/artworks/:id/sync`
 - `GET /api/users/:walletAddress`, `PUT /api/users/profile`; `GET /api/users` dành cho ADMIN.
 - `GET/POST /api/collections`, `GET/PUT/DELETE /api/collections/:id`.
 - `POST/DELETE /api/collections/:id/artworks` để thêm hoặc gỡ tác phẩm khỏi bộ sưu tập.
 - `GET /api/auth/nonce`, `POST /api/auth/verify`, `POST /api/auth/refresh`, `POST /api/auth/logout`.
 
 Access token JWT sống 15 phút; refresh token được lưu dạng hash trong PostgreSQL, xoay vòng khi làm mới và đặt trong cookie HttpOnly ở Next.js. Vai trò mặc định là `USER`; admin quản lý quyền và trạng thái tài khoản tại `/admin/users`.
+
+Ở `/create`, chọn **Trưng bày miễn phí** để đăng ảnh khi đã đăng nhập, không cần liên kết ví hay trả gas. Ảnh và metadata được lưu trên IPFS, còn tác phẩm hiển thị công khai trong gallery với trạng thái trưng bày; chưa có token và không thể mua bán. Chủ tác phẩm có thể liên kết MetaMask rồi mở trang chi tiết để **Tạo NFT từ tác phẩm này**; sau khi giao dịch mint được xác nhận, NFT có thể được niêm yết. Chọn **Tạo NFT** trong form nếu muốn mint ngay.
 
 ## Quản trị nội dung và tài khoản
 
@@ -129,6 +146,6 @@ npm run dev:local
 
 - Không commit `.env`, khóa riêng, JWT secret hoặc Pinata credentials. Các file `.env.example` chỉ chứa cấu hình mẫu.
 - `STORAGE_MODE=local` dành cho demo offline; local simulator không tạo dữ liệu IPFS công khai.
-- Smart contract dùng local chain khi demo. Cần deploy và đặt contract address/RPC riêng trước khi dùng testnet.
+- Smart contract dùng local chain khi demo. Để chạy giao dịch công khai trên Sepolia, deploy và export hai contract theo [hướng dẫn Sepolia](smart_contract/README.md), rồi kiểm tra `npm run check:chain` trong `backend/` trước khi host.
 - Các thao tác marketplace phải hoàn tất giao dịch trên chain; backend xác minh receipt rồi mới đồng bộ dữ liệu.
 - Xem `Myself/Phase.md` và `Myself/Knowledge.md` để đọc kế hoạch và ghi chú thiết kế của nhóm.

@@ -22,7 +22,7 @@ lời khuyên đầu tư, không dự đoán/bịa giá ETH, không yêu cầu h
 private key hay mật khẩu. Khi hướng dẫn thao tác, nhắc người dùng tự kiểm tra kỹ trong MetaMask."""
 
 SENSITIVE_PATTERN = re.compile(
-    r"\b(seed\s*phrase|recovery\s*phrase|mnemonic|private\s*key|kh[oó]a\s*ri[eê]ng|c[uụ]m\s*t[uừ]\s*kh[oô]i\s*ph[uụ]c)\b",
+    r"\b(seed\s*phrase|recovery\s*phrase|mnemonic|private\s*key|password|mật\s*khẩu|kh[oó]a\s*ri[eê]ng|c[uụ]m\s*t[uừ]\s*kh[oô]i\s*ph[uụ]c)\b",
     re.IGNORECASE,
 )
 
@@ -58,9 +58,19 @@ app = FastAPI(title="Krypt ArtMarket Local RAG", version="1.0.0", lifespan=lifes
 
 @app.get("/health")
 async def health() -> dict[str, object]:
+    index_ready = retriever.ready()
+    model_ready = False
+    if index_ready:
+        try:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(2.0)) as client:
+                response = await client.get(f"{settings.llama_server_url}/health")
+                model_ready = response.is_success and response.json().get("status") == "ok"
+        except (httpx.HTTPError, ValueError):
+            pass
     return {
-        "status": "ok" if retriever.ready() else "index_missing",
-        "rag_index_ready": retriever.ready(),
+        "status": "ok" if index_ready and model_ready else ("index_missing" if not index_ready else "model_unavailable"),
+        "rag_index_ready": index_ready,
+        "model_ready": model_ready,
         "model": settings.llama_model_name,
     }
 
@@ -82,9 +92,11 @@ async def chat(
 
     try:
         results = retriever.search(question)
+        if not results:
+            return ChatResponse(answer="Tôi không tìm thấy thông tin này trong tài liệu của dự án.", citations=[])
         context = format_context(results, settings.max_context_chars)
         prompt = f"Ngữ cảnh tài liệu:\n{context}\n\nCâu hỏi người dùng: {question}"
-        async with httpx.AsyncClient(timeout=httpx.Timeout(25.0, connect=4.0)) as client:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(55.0, connect=4.0)) as client:
             response = await client.post(
                 f"{settings.llama_server_url}/v1/chat/completions",
                 json={

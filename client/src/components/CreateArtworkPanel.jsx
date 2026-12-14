@@ -11,19 +11,22 @@ const MAX_IMAGE_SIZE = 25 * 1024 * 1024;
 
 export const CreateArtworkPanel = ({
   canTransact,
+  canExhibit,
   currentAccount,
   isLoading,
   onClose,
   onConnect,
   onMint,
+  onExhibit,
   onSuccess,
 }) => {
   const { previewUrl, handleFileChange, clearPreview } = useImagePreview();
-  const { register, handleSubmit, reset, setError, clearErrors, formState: { errors, isSubmitting } } = useForm({
+  const { register, handleSubmit, reset, setError, clearErrors, watch, formState: { errors, isSubmitting } } = useForm({
     resolver: zodResolver(ArtworkFormSchema),
-    defaultValues: { image: undefined, title: "", description: "", price: "0.1" },
+    defaultValues: { image: undefined, title: "", description: "", price: "0.1", mode: "exhibit" },
     mode: "onBlur",
   });
+  const mode = watch("mode");
 
   const submit = async (values) => {
     const file = values.image?.[0];
@@ -44,8 +47,9 @@ export const CreateArtworkPanel = ({
     formData.append("image", file);
     formData.append("title", values.title.trim());
     formData.append("description", values.description.trim());
-    formData.append("price", values.price.trim());
-    const success = await onMint(formData);
+    formData.append("mode", values.mode);
+    if (values.mode === "mint") formData.append("price", values.price.trim());
+    const success = await (values.mode === "exhibit" ? onExhibit(formData) : onMint(formData));
     if (success) {
       reset();
       clearPreview();
@@ -58,11 +62,16 @@ export const CreateArtworkPanel = ({
   return (
     <section className="create-panel" aria-labelledby="create-title">
       <div className="row">
-        <div><span className="section-index">TẠO TÁC PHẨM</span><h2 id="create-title">NFT mới</h2></div>
-        <button type="button" className="icon-button" aria-label="Đóng tạo NFT" disabled={isLoading} onClick={() => { clearPreview(); onClose(); }}><FiX /></button>
+        <div><span className="section-index">TẠO TÁC PHẨM</span><h2 id="create-title">Đăng tác phẩm mới</h2></div>
+        <button type="button" className="icon-button" aria-label="Đóng form đăng tác phẩm" disabled={isLoading} onClick={() => { clearPreview(); onClose(); }}><FiX /></button>
       </div>
 
       <form onSubmit={handleSubmit(submit)} noValidate>
+        <fieldset className="create-mode-options">
+          <legend>Cách đăng tác phẩm</legend>
+          <label><input type="radio" value="exhibit" {...register("mode")} /> Trưng bày miễn phí <small>Không cần ví, không tốn gas</small></label>
+          <label><input type="radio" value="mint" {...register("mode")} /> Tạo NFT <small>Cần MetaMask và Sepolia ETH để trả gas</small></label>
+        </fieldset>
         <label htmlFor="art-image">Ảnh tác phẩm</label>
         <input id="art-image" type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={isLoading} {...imageInput} />
         {errors.image && <p className="field-error" role="alert">{errors.image.message}</p>}
@@ -76,16 +85,12 @@ export const CreateArtworkPanel = ({
         <textarea id="art-description" rows={3} maxLength={1000} disabled={isLoading} placeholder="Câu chuyện hoặc thông tin về tác phẩm" {...register("description")} />
         {errors.description && <p className="field-error" role="alert">{errors.description.message}</p>}
 
-        <label htmlFor="art-price">Giá dự kiến · ETH</label>
-        <div className="mint-fields">
-          <input id="art-price" type="text" inputMode="decimal" disabled={isLoading} {...register("price")} />
-          <button type="submit" disabled={!canTransact || isLoading || isSubmitting} className="button primary">
-            {isLoading || isSubmitting ? "Đang xử lý…" : "Tạo NFT"}<FiArrowUpRight />
-          </button>
-        </div>
-        {errors.price && <p className="field-error" role="alert">{errors.price.message}</p>}
-        <p className="form-hint">Tạo NFT trước, đăng bán sau. Chỉ dùng ETH thử nghiệm.</p>
-        {!currentAccount && <button type="button" onClick={onConnect} className="text-link">Kết nối ví để tiếp tục <FiArrowUpRight /></button>}
+        {mode === "mint" && <><label htmlFor="art-price">Giá dự kiến · ETH</label><input id="art-price" type="text" inputMode="decimal" disabled={isLoading} {...register("price")} />{errors.price && <p className="field-error" role="alert">{errors.price.message}</p>}</>}
+        <button type="submit" disabled={!(mode === "exhibit" ? canExhibit : canTransact) || isLoading || isSubmitting} className="button primary">
+          {isLoading || isSubmitting ? "Đang xử lý…" : mode === "exhibit" ? "Đăng để trưng bày" : "Tạo NFT"}<FiArrowUpRight />
+        </button>
+        <p className="form-hint">{mode === "exhibit" ? "Ảnh sẽ xuất hiện trong gallery. Bạn có thể tạo NFT sau." : "Tạo NFT trước, đăng bán sau. Chỉ dùng ETH thử nghiệm."}</p>
+        {mode === "mint" && !currentAccount && <button type="button" onClick={onConnect} className="text-link">Kết nối ví để tiếp tục <FiArrowUpRight /></button>}
       </form>
     </section>
   );

@@ -1,4 +1,5 @@
 import React from "react";
+import { networkName } from "../utils/network";
 
 export const FeedbackBanner = ({
   contractsReady,
@@ -18,7 +19,7 @@ export const FeedbackBanner = ({
     )}
     {currentAccount && !isCorrectNetwork && (
       <div className="message warning">
-        <span>Hãy chuyển sang Hardhat Local để giao dịch.</span>
+        <span>Hãy chuyển sang {networkName} để giao dịch.</span>
         <button type="button" className="button secondary" onClick={onSwitchNetwork}>
           Chuyển mạng
         </button>

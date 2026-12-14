@@ -85,7 +85,8 @@ contract ArtMarketplace is ReentrancyGuard, Ownable {
             nft.getApproved(tokenId) == address(this) || nft.isApprovedForAll(msg.sender, address(this)),
             "Marketplace is not approved to transfer this NFT"
         );
-        require(!listings[nftAddress][tokenId].active, "Item is already listed");
+        // Replacing a stale listing also lets the current owner relist after
+        // approval was revoked and later granted again.
 
         listings[nftAddress][tokenId] = Listing({
             seller: msg.sender,
@@ -142,6 +143,8 @@ contract ArtMarketplace is ReentrancyGuard, Ownable {
         require(listing.active, "Listing is not active");
         require(msg.value >= listing.price, "Insufficient ETH sent");
         require(msg.sender != listing.seller, "Seller cannot buy their own item");
+        require(IERC721(nftAddress).ownerOf(tokenId) == listing.seller, "Seller no longer owns NFT");
+        require(IERC721(nftAddress).getApproved(tokenId) == address(this) || IERC721(nftAddress).isApprovedForAll(listing.seller, address(this)), "Marketplace approval revoked");
 
         uint256 price = listing.price;
         address seller = listing.seller;
@@ -184,7 +187,15 @@ contract ArtMarketplace is ReentrancyGuard, Ownable {
         view 
         returns (Listing memory) 
     {
-        return listings[nftAddress][tokenId];
+        Listing memory listing = listings[nftAddress][tokenId];
+        if (listing.active) {
+            IERC721 nft = IERC721(nftAddress);
+            if (nft.ownerOf(tokenId) != listing.seller ||
+                (nft.getApproved(tokenId) != address(this) && !nft.isApprovedForAll(listing.seller, address(this)))) {
+                listing.active = false;
+            }
+        }
+        return listing;
     }
 
     // ================= Quản trị =================

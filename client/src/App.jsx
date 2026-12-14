@@ -31,6 +31,7 @@ const App = () => {
     isRefreshing,
     listArtwork,
     mintArtwork,
+    exhibitArtwork,
     notice,
     refreshArtworks,
     retrySync,
@@ -50,11 +51,6 @@ const App = () => {
 
   const openCreate = async () => {
     if (!user) { router.push("/login?next=%2Fcreate"); return; }
-    if (!user.walletAddress) { router.push("/profile/wallet?next=%2Fcreate"); return; }
-    if (!currentAccount || currentAccount.toLowerCase() !== user.walletAddress.toLowerCase()) {
-      const connected = await connectWallet();
-      if (connected !== user.walletAddress.toLowerCase()) return;
-    }
     setShowCreate(true);
   };
   const needAccess = async () => {
@@ -106,12 +102,14 @@ const App = () => {
 
           {showCreate && (
             <CreateArtworkPanel
+              canExhibit={Boolean(user)}
               canTransact={canTransact}
               currentAccount={currentAccount}
               isLoading={isLoading}
               onClose={() => setShowCreate(false)}
               onConnect={connectWallet}
               onMint={mintArtwork}
+              onExhibit={exhibitArtwork}
               onSuccess={() => {
                 setTab("mine");
                 setShowCreate(false);

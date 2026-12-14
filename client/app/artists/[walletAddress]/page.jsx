@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getApiData } from "../../lib/server-api";
+import { absoluteUrl } from "../../lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,11 @@ async function profileByAddress(address) {
 export async function generateMetadata({ params }) {
   const { walletAddress } = await params;
   const user = await profileByAddress(walletAddress);
-  return { title: user?.username || "Hồ sơ nghệ sĩ" };
+  if (!user) return { title: "Không tìm thấy nghệ sĩ", robots: { index: false } };
+  const title = user.username || "Hồ sơ nghệ sĩ";
+  const description = user.bio || `Tác phẩm của ${title} trên KRYPT.`;
+  const url = absoluteUrl(`/artists/${walletAddress}`);
+  return { title, description, ...(url ? { alternates: { canonical: url }, openGraph: { title: `${title} | KRYPT`, description, url, images: [{ url: absoluteUrl("/opengraph-image") }] } } : {}) };
 }
 
 export default async function ArtistPage({ params }) {

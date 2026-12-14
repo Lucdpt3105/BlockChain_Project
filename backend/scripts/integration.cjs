@@ -35,7 +35,8 @@ async function login(signer) {
  const id=prepared.artwork.id;
  const metadata=await fetch(prepared.metadataUri).then(r=>r.json());
  assert.equal(metadata.name,'Sắc xanh · kiểm thử tích hợp');assert.equal((await fetch(metadata.image)).status,200);
- assert.equal((await fetch(base+prepared.thumbnailUrl)).status,200);
+ assert.equal(metadata.external_url,prepared.thumbnailUrl);
+ assert.equal((await fetch(new URL(prepared.thumbnailUrl, base))).status,200);
  assert.ok(!(await request('/artworks')).artworks.some(a=>a.id===id));
  console.log('PASS authenticated upload, image, thumbnail, metadata; pending hidden');
  const nft=new ethers.Contract(nftConfig.address,nftConfig.abi,seller);

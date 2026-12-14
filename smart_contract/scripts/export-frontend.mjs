@@ -1,16 +1,14 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 
-const deployedAddressesPath = "ignition/deployments/chain-31337/deployed_addresses.json";
+const network = process.argv[2] || "local";
+const chainIds = { local: 31337, sepolia: 11155111 };
+if (!(network in chainIds)) throw new Error("Usage: npm run export:frontend -- [local|sepolia]");
+const chainId = chainIds[network];
+const deployedAddressesPath = `ignition/deployments/chain-${chainId}/deployed_addresses.json`;
 
-let deployedAddresses = {};
-if (existsSync(deployedAddressesPath)) {
-  try {
-    deployedAddresses = JSON.parse(await readFile(deployedAddressesPath, "utf8"));
-  } catch (e) {
-    console.warn("Could not read deployed addresses file:", e.message);
-  }
-}
+if (!existsSync(deployedAddressesPath)) throw new Error(`Missing ${deployedAddressesPath}. Deploy to ${network} before exporting.`);
+const deployedAddresses = JSON.parse(await readFile(deployedAddressesPath, "utf8"));
 
 const contractsToExport = [
   {
@@ -34,25 +32,28 @@ for (const dir of targetDirs) {
   await mkdir(dir, { recursive: true });
 }
 
+const exports = [];
 for (const { name, artifactPath, ignitionKey } of contractsToExport) {
-  if (!existsSync(artifactPath)) {
-    console.warn(`Artifact for ${name} not found at ${artifactPath}. Run 'npm run build' first.`);
-    continue;
-  }
+  if (!existsSync(artifactPath)) throw new Error(`Missing ${artifactPath}. Run npm run build first.`);
 
   const artifact = JSON.parse(await readFile(artifactPath, "utf8"));
   const address = deployedAddresses[ignitionKey] ?? null;
+  if (!/^0x[0-9a-f]{40}$/i.test(address || "")) throw new Error(`Missing ${name} address in ${deployedAddressesPath}`);
 
   const exportData = {
-    chainId: 31337,
+    chainId,
     address,
     abi: artifact.abi,
   };
 
+  exports.push({ name, exportData });
+}
+
+for (const { name, exportData } of exports) {
   for (const dir of targetDirs) {
     const dest = `${dir}/${name}.json`;
     await writeFile(dest, `${JSON.stringify(exportData, null, 2)}\n`);
-    console.log(`[Export] Saved ${name} to ${dest} (address: ${address || "not deployed yet"})`);
+    console.log(`[Export] Saved ${name} to ${dest} (address: ${exportData.address})`);
   }
 }
 
