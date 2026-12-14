@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useAuth } from "../context/AuthContext";
 import { useMarketplace } from "../hooks";
 import { formatEthPrice } from "../utils/formatEthPrice";
+import { configuredChainId, networkName } from "../utils/network";
 
 export default function BuyArtworkAction({ artwork, onSuccess }) {
   const { user } = useAuth();
@@ -15,7 +16,7 @@ export default function BuyArtworkAction({ artwork, onSuccess }) {
   const [formError, setFormError] = useState("");
   const listed = artwork.status === "LISTED";
   const owner = Boolean(user?.walletAddress && artwork.owner?.walletAddress && user.walletAddress.toLowerCase() === artwork.owner.walletAddress.toLowerCase());
-  const ready = Boolean(user?.walletAddress && currentAccount?.toLowerCase() === user.walletAddress.toLowerCase() && chainId === 31337);
+  const ready = Boolean(user?.walletAddress && currentAccount?.toLowerCase() === user.walletAddress.toLowerCase() && chainId === configuredChainId);
   const action = async (handler) => { setFormError(""); const done = await handler(); if (done) onSuccess?.(); return done; };
   const validPrice = () => /^\d+(?:\.\d{1,18})?$/.test(price) && Number(price) > 0;
 
@@ -24,7 +25,7 @@ export default function BuyArtworkAction({ artwork, onSuccess }) {
   if (!user) return <Link className="button primary" href={`/login?next=${encodeURIComponent(`/artworks/${artwork.id}`)}`}>Mua ngay</Link>;
   if (!user.walletAddress) return <Link className="button primary" href={`/profile/wallet?next=${encodeURIComponent(`/artworks/${artwork.id}`)}`}>Liên kết MetaMask để giao dịch</Link>;
   if (!currentAccount || currentAccount.toLowerCase() !== user.walletAddress.toLowerCase()) return <div className="market-purchase-action"><p>Hãy chọn ví {user.walletAddress} đã liên kết với tài khoản.</p><Link className="button secondary" href="/profile/wallet">Kiểm tra ví</Link></div>;
-  if (chainId !== 31337) return <div className="market-purchase-action"><p>Hãy chuyển MetaMask sang Hardhat Local.</p><button type="button" className="button secondary" onClick={switchToLocalNetwork}>Chuyển mạng</button></div>;
+  if (chainId !== configuredChainId) return <div className="market-purchase-action"><p>Hãy chuyển MetaMask sang {networkName}.</p><button type="button" className="button secondary" onClick={switchToLocalNetwork}>Chuyển mạng</button></div>;
 
   return <div className="market-purchase-action">
     {!owner && listed && <button type="button" className="button primary" disabled={isLoading || !ready} onClick={() => setConfirmBuy(true)}>Mua ngay</button>}

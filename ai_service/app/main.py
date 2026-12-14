@@ -22,7 +22,7 @@ lời khuyên đầu tư, không dự đoán/bịa giá ETH, không yêu cầu h
 private key hay mật khẩu. Khi hướng dẫn thao tác, nhắc người dùng tự kiểm tra kỹ trong MetaMask."""
 
 SENSITIVE_PATTERN = re.compile(
-    r"\b(seed\s*phrase|recovery\s*phrase|mnemonic|private\s*key|kh[oó]a\s*ri[eê]ng|c[uụ]m\s*t[uừ]\s*kh[oô]i\s*ph[uụ]c)\b",
+    r"\b(seed\s*phrase|recovery\s*phrase|mnemonic|private\s*key|password|mật\s*khẩu|kh[oó]a\s*ri[eê]ng|c[uụ]m\s*t[uừ]\s*kh[oô]i\s*ph[uụ]c)\b",
     re.IGNORECASE,
 )
 

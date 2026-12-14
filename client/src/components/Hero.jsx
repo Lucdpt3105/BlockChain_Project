@@ -2,11 +2,12 @@ import React from "react";
 import { FiArrowDown, FiArrowUpRight, FiPlus } from "react-icons/fi";
 import { SiEthereum } from "react-icons/si";
 import { shortenAddress } from "../utils/shortenAddress";
+import { networkName } from "../utils/network";
 
 export const Hero = ({ currentAccount, user, balance, onOpenCreate, onExplore }) => (
   <section className="hero" aria-labelledby="hero-title">
     <div className="hero-copy">
-      <span className="network-label">Ethereum · Hardhat Local</span>
+      <span className="network-label">Ethereum · {networkName}</span>
       <h1 id="hero-title">
         Nghệ thuật.
         <br />

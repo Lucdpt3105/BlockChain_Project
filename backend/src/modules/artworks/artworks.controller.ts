@@ -74,13 +74,17 @@ export class ArtworksController {
         req.file.path,
         req.file.originalname
       );
+      const thumbnailUrl = await uploadFileToIPFS(
+        processed.thumbnailPath,
+        `thumbnail-${req.file.originalname}.webp`
+      );
 
       // 3. Tạo metadata JSON chuẩn ERC-721
       const metadata = {
         name: title.trim(),
         description: description || "",
         image: originalIpfsCid,
-        external_url: processed.thumbnailUrl,
+        external_url: thumbnailUrl,
         attributes: [
           {
             trait_type: "Artist",
@@ -108,7 +112,7 @@ export class ArtworksController {
           title: title.trim(),
           description: description || "",
           price: numericPrice,
-          thumbnailUrl: processed.thumbnailUrl,
+          thumbnailUrl,
           originalIpfsCid,
           metadataIpfsCid,
           status: ArtworkStatus.PENDING,
@@ -131,7 +135,7 @@ export class ArtworksController {
         metadataUri,
         metadataIpfsCid,
         originalIpfsCid,
-        thumbnailUrl: processed.thumbnailUrl,
+        thumbnailUrl,
       });
     } catch (error: any) {
       console.error(`[Upload] Failed during ${phase}:`, error);

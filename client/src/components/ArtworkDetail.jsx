@@ -36,7 +36,7 @@ export default function ArtworkDetail({ artwork }) {
   const history = artwork.history || [];
   const attributes = (artwork.attributes || []).filter(item => item.name !== "Seed Run");
   const status = artwork.status === "LISTED" ? "Đang mở bán" : artwork.status === "PENDING" ? "Đang xử lý" : artwork.status === "CANCELED" ? "Đã hủy niêm yết" : artwork.status === "SOLD" ? "Đã bán" : "Chưa mở bán";
-  const network = artwork.blockchain?.chainId === 31337 ? "Ethereum · Hardhat Local" : artwork.blockchain?.chainId ? `Chain ID ${artwork.blockchain.chainId}` : "Chưa xác định";
+  const network = artwork.blockchain?.chainId === 31337 ? "Ethereum · Hardhat Local" : artwork.blockchain?.chainId === 11155111 ? "Ethereum · Sepolia" : artwork.blockchain?.chainId ? `Chain ID ${artwork.blockchain.chainId}` : "Chưa xác định";
   useEffect(() => {
     const observer = new IntersectionObserver(entries => { const visible = entries.filter(item => item.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0]; if (visible) setActive(visible.target.id); }, { rootMargin: "-15% 0px -65% 0px" });
     sections.forEach(([id]) => { const node = document.getElementById(id); if (node) observer.observe(node); });

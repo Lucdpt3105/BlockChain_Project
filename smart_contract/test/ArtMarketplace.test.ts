@@ -119,5 +119,70 @@ describe("ArtNFT & ArtMarketplace", async function () {
     const listing = await marketplace.read.getListing([artNft.address, 1n]);
     assert.equal(listing.active, false);
   });
+
+  it("Pays the configured fee recipient and seller exactly once", async function () {
+    const [deployer, artist, buyer, feeRecipient] = await viem.getWalletClients();
+    const nft = await viem.deployContract("ArtNFT", [deployer.account.address]);
+    const market = await viem.deployContract("ArtMarketplace", [deployer.account.address, feeRecipient.account.address]);
+    await nft.write.mintArtwork([artist.account.address, "ipfs://test"], { account: artist.account });
+    await nft.write.approve([market.address, 1n], { account: artist.account });
+    await market.write.listItem([nft.address, 1n, parseEther("1")], { account: artist.account });
+    const sellerBefore = await publicClient.getBalance({ address: artist.account.address });
+    const feeBefore = await publicClient.getBalance({ address: feeRecipient.account.address });
+    const hash = await market.write.buyItem([nft.address, 1n], { account: buyer.account, value: parseEther("1") });
+    await publicClient.waitForTransactionReceipt({ hash });
+    assert.equal((await publicClient.getBalance({ address: artist.account.address })) - sellerBefore, parseEther("0.975"));
+    assert.equal((await publicClient.getBalance({ address: feeRecipient.account.address })) - feeBefore, parseEther("0.025"));
+    await assert.rejects(() => market.write.buyItem([nft.address, 1n], { account: buyer.account, value: parseEther("1") }));
+  });
+
+  it("Updates listing price and rejects underpayment or self purchase", async function () {
+    const [deployer, artist, buyer] = await viem.getWalletClients();
+    const nft = await viem.deployContract("ArtNFT", [deployer.account.address]);
+    const market = await viem.deployContract("ArtMarketplace", [deployer.account.address, deployer.account.address]);
+    await nft.write.mintArtwork([artist.account.address, "ipfs://test"], { account: artist.account });
+    await nft.write.approve([market.address, 1n], { account: artist.account });
+    await market.write.listItem([nft.address, 1n, parseEther("1")], { account: artist.account });
+    await market.write.updateListingPrice([nft.address, 1n, parseEther("2")], { account: artist.account });
+    assert.equal((await market.read.getListing([nft.address, 1n])).price, parseEther("2"));
+    await assert.rejects(() => market.write.buyItem([nft.address, 1n], { account: buyer.account, value: parseEther("1") }));
+    await assert.rejects(() => market.write.buyItem([nft.address, 1n], { account: artist.account, value: parseEther("2") }));
+    assert.equal((await market.read.getListing([nft.address, 1n])).active, true);
+  });
+
+  it("Does not transfer ETH when a listed NFT has left the seller wallet", async function () {
+    const [deployer, artist, buyer, recipient] = await viem.getWalletClients();
+    const nft = await viem.deployContract("ArtNFT", [deployer.account.address]);
+    const market = await viem.deployContract("ArtMarketplace", [deployer.account.address, deployer.account.address]);
+    await nft.write.mintArtwork([artist.account.address, "ipfs://test"], { account: artist.account });
+    await nft.write.approve([market.address, 1n], { account: artist.account });
+    await market.write.listItem([nft.address, 1n, parseEther("1")], { account: artist.account });
+    await nft.write.transferFrom([artist.account.address, recipient.account.address, 1n], { account: artist.account });
+    assert.equal((await market.read.getListing([nft.address, 1n])).active, false);
+    const sellerBefore = await publicClient.getBalance({ address: artist.account.address });
+    await assert.rejects(() => market.write.buyItem([nft.address, 1n], { account: buyer.account, value: parseEther("1") }));
+    assert.equal((await nft.read.ownerOf([1n])).toLowerCase(), recipient.account.address.toLowerCase());
+    assert.equal(await publicClient.getBalance({ address: artist.account.address }), sellerBefore);
+    await nft.write.approve([market.address, 1n], { account: recipient.account });
+    await market.write.listItem([nft.address, 1n, parseEther("2")], { account: recipient.account });
+    const relisted = await market.read.getListing([nft.address, 1n]);
+    assert.equal(relisted.active, true);
+    assert.equal(relisted.seller.toLowerCase(), recipient.account.address.toLowerCase());
+  });
+
+  it("Shows a listing as inactive when marketplace approval is revoked", async function () {
+    const [deployer, artist, buyer] = await viem.getWalletClients();
+    const nft = await viem.deployContract("ArtNFT", [deployer.account.address]);
+    const market = await viem.deployContract("ArtMarketplace", [deployer.account.address, deployer.account.address]);
+    await nft.write.mintArtwork([artist.account.address, "ipfs://test"], { account: artist.account });
+    await nft.write.approve([market.address, 1n], { account: artist.account });
+    await market.write.listItem([nft.address, 1n, parseEther("1")], { account: artist.account });
+    await nft.write.approve([deployer.account.address, 1n], { account: artist.account });
+    assert.equal((await market.read.getListing([nft.address, 1n])).active, false);
+    await assert.rejects(() => market.write.buyItem([nft.address, 1n], { account: buyer.account, value: parseEther("1") }));
+    await nft.write.approve([market.address, 1n], { account: artist.account });
+    await market.write.listItem([nft.address, 1n, parseEther("2")], { account: artist.account });
+    assert.equal((await market.read.getListing([nft.address, 1n])).price, parseEther("2"));
+  });
 });
 

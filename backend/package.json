@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc && node scripts/copy-contracts.cjs",
+    "check:chain": "node scripts/check-chain.cjs",
     "dev:local": "node scripts/local-server.cjs",
     "test:integration": "node scripts/integration.cjs",
     "test:admin": "npm run build && node --test scripts/test-admin.cjs",

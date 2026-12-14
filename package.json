@@ -1,0 +1,7 @@
+{
+  "name": "artmarket-local-workspace",
+  "private": true,
+  "scripts": {
+    "dev:local": "node scripts/dev-local.mjs"
+  }
+}

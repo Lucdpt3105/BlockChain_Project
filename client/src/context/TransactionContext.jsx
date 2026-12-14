@@ -112,6 +112,12 @@ export const TransactionsProvider = ({ children }) => {
       await ensureAuthorizedAccount(getProvider());
       if (pending.address !== accountRef.current) throw new Error("Kết nối lại ví đã gửi giao dịch để đồng bộ.");
       const token = await authenticate();
+      const receipt = await getProvider().getTransactionReceipt(pending.txHash);
+      if (!receipt) throw new Error("Giao dịch vẫn đang chờ xác nhận trên blockchain. Hãy kiểm tra MetaMask trước khi thử lại.");
+      if (receipt.status !== 1) {
+        localStorage.removeItem(PENDING_KEY);
+        throw new Error("Giao dịch đã thất bại trên blockchain; bạn có thể thử thao tác mới.");
+      }
       await syncReceipt(pending.id, pending.txHash, pending.kind, token);
       await refreshArtworks(); setNotice("Đã đồng bộ giao dịch."); setError("");
     } catch (e) { setError(errorMessage(e)); } finally { busy.current = false; setIsLoading(false); }
