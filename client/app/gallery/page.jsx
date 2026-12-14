@@ -3,7 +3,7 @@ import Image from "next/image";
 import { getApiData, getArtworkImage } from "../lib/server-api";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Khám phá tác phẩm" };
+export const metadata = { title: "Khám phá tác phẩm", robots: { index: false, follow: true } };
 
 export default async function GalleryPage() {
   const data = await getApiData("/artworks");

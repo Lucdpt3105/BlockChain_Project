@@ -1,21 +1,26 @@
 import Providers from "./providers";
 import "../src/index.css";
-import { Poppins } from "next/font/google";
-
-const poppins = Poppins({ subsets: ["latin", "vietnamese"], weight: ["400", "500", "600", "700"], display: "swap", variable: "--font-poppins" });
+import { siteUrl } from "./lib/seo";
 
 export const metadata = {
+  ...(siteUrl ? { metadataBase: new URL(siteUrl) } : {}),
   title: {
-    default: "ArtMarket — Nghệ thuật trên blockchain",
-    template: "%s | ArtMarket",
+    default: "KRYPT — Nghệ thuật số trên blockchain",
+    template: "%s | KRYPT",
   },
-  description: "Khám phá, sưu tầm và giao dịch tác phẩm NFT trên ArtMarket.",
+  description: "Khám phá, sưu tầm và giao dịch tác phẩm NFT trên KRYPT.",
+  applicationName: "KRYPT",
+  authors: [{ name: "KRYPT" }],
+  openGraph: { type: "website", siteName: "KRYPT", title: "KRYPT — Nghệ thuật số trên blockchain", description: "Khám phá và sưu tầm tác phẩm NFT trên KRYPT.", ...(siteUrl ? { images: [{ url: "/opengraph-image" }] } : {}) },
+  twitter: { card: "summary_large_image", title: "KRYPT — Nghệ thuật số trên blockchain" },
+  robots: { index: Boolean(siteUrl), follow: Boolean(siteUrl) },
+  icons: { icon: "/icon.svg" },
 };
 
 export default function RootLayout({ children }) {
   return (
     <html lang="vi">
-      <body className={poppins.variable}>
+      <body>
         <Providers>{children}</Providers>
       </body>
     </html>

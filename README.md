@@ -93,6 +93,8 @@ Nếu cổng `3000` hoặc `4002` đã có phiên dev khác, hãy dừng phiên 
 
 ## Các trang chính
 
+Đợt tích hợp A1/Dev giữ Creator Studio, thẻ quản lý NFT, bộ lọc/tìm kiếm và SEO của A1, đồng thời hỗ trợ tác phẩm trưng bày từ Dev. Luồng xác minh ảnh, kiểm duyệt và contract `ArtNFTAuthorized` của A1 chưa được kích hoạt trong bản này vì cần triển khai contract và cơ sở dữ liệu riêng; mã gốc vẫn có trong lịch sử A1 tại commit `ad4e89c`. Bản hiện tại tiếp tục dùng contract Sepolia và API mint đang cấu hình. Khi host, đặt `NEXT_PUBLIC_SITE_URL` thành địa chỉ HTTPS của frontend để bật canonical URL, sitemap và cho phép lập chỉ mục.
+
 | Route | Nội dung | Render |
 | --- | --- | --- |
 | `/` | Marketplace và kết nối ví | SSR |

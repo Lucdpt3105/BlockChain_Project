@@ -44,6 +44,10 @@ before(async () => {
   secondAdmin = await prisma.user.create({ data: { username: 'Second Admin', role: 'ADMIN' } });
   member = await prisma.user.create({ data: { username: 'Test Member', walletAddress: '0x2222222222222222222222222222222222222222' } });
   adminToken = accessTokenFor(admin); memberToken = accessTokenFor(member);
+  // CRUD fixtures use synthetic token IDs; chain validity is covered by contract
+  // tests. Keep this isolated suite independent of the developer's live RPC.
+  require('../dist/modules/artworks/chainVisible').currentMintedArtworkIds = async () =>
+    (await prisma.artwork.findMany({ where: { tokenId: { not: null }, archivedAt: null }, select: { id: true } })).map(item => item.id);
   const express = require('express');
   const app = express(); app.use(express.json());
   app.use('/api/admin', require('../dist/modules/admin/admin.routes').default);
@@ -139,6 +143,23 @@ test('archival removes artwork from all public views without deleting NFT histor
   await request(`/admin/artworks/${artwork.id}/restore`, { method: 'POST' });
   assert.equal((await request('/artworks/marketplace', { token: null })).total, 1);
   await request('/admin/artworks/missing', { method: 'DELETE' }, 404);
+});
+
+test('email-only users can exhibit artwork without wallet or gas', async () => {
+  const { accessTokenFor } = require('../dist/modules/auth/auth.service');
+  const token = accessTokenFor(secondAdmin);
+  const png = await require('sharp')({ create: { width: 32, height: 32, channels: 3, background: '#44aa88' } }).png().toBuffer();
+  const form = new FormData();
+  form.append('image', new Blob([png], { type: 'image/png' }), 'exhibition.png');
+  form.append('title', 'Exhibition without wallet'); form.append('mode', 'exhibit');
+  const item = (await request('/artworks/upload', { method: 'POST', token, body: form }, 201)).artwork;
+  assert.equal(item.tokenId, null); assert.equal(item.status, 'DRAFT'); assert.equal(Number(item.price), 0);
+  assert.ok((await request('/artworks', { token: null })).artworks.some(row => row.id === item.id));
+  assert.equal((await request('/artworks/marketplace?search=Exhibition', { token: null })).total, 1);
+  await request(`/artworks/${item.id}/prepare-mint`, { method: 'POST', token }, 403);
+  await request(`/admin/artworks/${item.id}`, { method: 'DELETE' }, 204);
+  assert.equal((await request('/artworks/marketplace?search=Exhibition', { token: null })).total, 0);
+  await prisma.artwork.delete({ where: { id: item.id } });
 });
 
 test('deleting category and collection detaches rather than deletes artworks', async () => {
