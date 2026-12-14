@@ -10,6 +10,7 @@ import { getArtNFTContract, getArtMarketplaceContract, provider } from "../../co
 import { verifiedReceipt, parsedEvents, reconcileArtwork } from "./chainSync";
 import { readArtworkAttributes } from "./metadataReader";
 import { ArtNFTConfig } from "../../config/blockchain";
+import { currentMintedArtworkIds } from "./chainVisible";
 
 export class ArtworksController {
   static async mine(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -230,22 +231,7 @@ export class ArtworksController {
         if (typeof status !== "string" || !Object.values(ArtworkStatus).includes(status as ArtworkStatus)) { res.status(400).json({ error: "Trạng thái không hợp lệ." }); return; }
         whereClause.status = status as ArtworkStatus;
       }
-      const minted = await prisma.artwork.findMany({ where: { tokenId: { not: null }, archivedAt: null }, select: { id: true, tokenId: true, metadataIpfsCid: true } });
-      const currentIds: string[] = [];
-      const nft = getArtNFTContract();
-      for (const item of minted) {
-        try {
-          // Database rows from a previous Hardhat run or network must not appear as
-          // tokens on the configured chain, even when their numeric IDs are reused.
-          if (await nft.tokenURI(item.tokenId) !== item.metadataIpfsCid) continue;
-          await reconcileArtwork(item.id);
-          currentIds.push(item.id);
-        } catch (error: any) {
-          if (!ethers.isError(error, "CALL_EXCEPTION") || !error.data || nft.interface.parseError(error.data)?.name !== "ERC721NonexistentToken") {
-            console.warn(`[Artworks] Could not verify token ${item.tokenId}: ${error.message}`);
-          }
-        }
-      }
+      const currentIds = await currentMintedArtworkIds();
       whereClause.OR = [{ id: { in: currentIds } }, { tokenId: null, status: ArtworkStatus.DRAFT }];
       if (artist) {
         whereClause.artist = {
