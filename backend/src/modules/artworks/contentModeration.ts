@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import * as tf from "@tensorflow/tfjs";
-import * as nsfwjs from "nsfwjs";
+import * as nsfwjs from "nsfwjs/core";
 import { ContentModerationStatus } from "@prisma/client";
 import { moderationConfig as config } from "./contentModeration.config";
 
@@ -30,7 +30,10 @@ async function loadModel() {
     backendName = "cpu";
   }
   await tf.ready();
-  const model = await nsfwjs.load(config.modelName);
+  const definition = config.modelName === "MobileNetV2"
+    ? (await import("nsfwjs/models/mobilenet_v2")).MobileNetV2Model
+    : (await import("nsfwjs/models/mobilenet_v2_mid")).MobileNetV2MidModel;
+  const model = await nsfwjs.load(config.modelName, { modelDefinitions: [definition] });
   return model;
 }
 

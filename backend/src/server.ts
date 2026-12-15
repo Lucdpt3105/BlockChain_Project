@@ -1,3 +1,4 @@
+import { prisma } from "./config/prisma";
 import { cleanExpiredUploads } from "./modules/artworks/verification";
 import express, { Request, Response } from "express";
 import cors from "cors";
@@ -18,6 +19,7 @@ import { startBlockchainListener } from "./listeners/blockchainListener";
 dotenv.config();
 
 const app = express();
+if (process.env.TRUST_PROXY_HOPS) app.set("trust proxy", Number(process.env.TRUST_PROXY_HOPS));
 const PORT = process.env.PORT || 4000;
 
 // Cấu hình Middlewares bảo mật & CORS
@@ -42,6 +44,12 @@ app.use("/api/users", usersRoutes);
 app.use("/api/collections", collectionsRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/assistant", assistantRoutes);
+
+// Deployment readiness includes database connectivity.
+app.get("/ready", async (_req: Request, res: Response) => {
+  try { await prisma.$queryRaw`SELECT 1`; res.json({ status: "ok" }); }
+  catch { res.status(503).json({ status: "unavailable" }); }
+});
 
 // Health check endpoint
 app.get("/health", (_req: Request, res: Response) => {

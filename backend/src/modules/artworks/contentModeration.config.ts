@@ -9,6 +9,11 @@ const readPositive = (name: string, fallback: number) => {
   return value;
 };
 
+const modelName = process.env.MODERATION_MODEL_NAME || "MobileNetV2Mid";
+if (modelName !== "MobileNetV2" && modelName !== "MobileNetV2Mid") {
+  throw new Error("MODERATION_MODEL_NAME phải là MobileNetV2 hoặc MobileNetV2Mid.");
+}
+
 export const moderationConfig = Object.freeze({
   blockedExplicit: readRatio("MODERATION_BLOCKED_EXPLICIT", 0.85),
   flaggedExplicit: readRatio("MODERATION_FLAGGED_EXPLICIT", 0.15),
@@ -18,7 +23,7 @@ export const moderationConfig = Object.freeze({
   maxConcurrent: readPositive("MODERATION_MAX_CONCURRENT", 2),
   timeoutMs: readPositive("MODERATION_TIMEOUT_MS", 30_000),
   policyVersion: process.env.MODERATION_POLICY_VERSION || "krypt-nsfw-v2",
-  modelName: "MobileNetV2Mid",
+  modelName,
   modelVersion: "nsfwjs@4.4.0",
 });
 

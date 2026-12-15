@@ -85,7 +85,8 @@ Mở `http://127.0.0.1:3000`. Next.js proxy `/api` và `/uploads` sang backend l
 Sau khi `npm install --package-lock=false` trong `client`, `backend`, `smart_contract` và bật Docker Desktop, chạy tại thư mục gốc:
 
 ```powershell
-npm run dev:local
+
+
 ```
 
 Launcher tự bật PostgreSQL, Hardhat, deploy/export contract, chuẩn bị schema, build backend, rồi chạy frontend/backend. Nó chỉ bật AI nếu đã có Python `.venv`, FAISS index, `llama-server` trong PATH và file GGUF. Mở `http://127.0.0.1:3000`. Nhấn `Ctrl+C` để dừng các process ứng dụng; container PostgreSQL được giữ để dùng lần sau. Nếu AI thiếu điều kiện chạy, widget báo AI local chưa sẵn sàng. Xem [hướng dẫn AI](ai_service/README.md) để chuẩn bị thủ công.
@@ -174,3 +175,9 @@ npm run dev:local
 - Smart contract dùng local chain khi demo. Để chạy giao dịch công khai trên Sepolia, deploy và export hai contract theo [hướng dẫn Sepolia](smart_contract/README.md), rồi kiểm tra `npm run check:chain` trong `backend/` trước khi host.
 - Các thao tác marketplace phải hoàn tất giao dịch trên chain; backend xác minh receipt rồi mới đồng bộ dữ liệu.
 - Xem `Myself/Phase.md` và `Myself/Knowledge.md` để đọc kế hoạch và ghi chú thiết kế của nhóm.
+
+## Deploy Vercel + Fly.io
+
+Bắt đầu tại [`deploy/README.md`](deploy/README.md): script deploy, model NSFWJS miễn phí và [dự toán Fly dưới 5 USD/tháng](deploy/BUDGET.md) cho bản demo ít người dùng. Fly dùng MobileNetV2 để giảm RAM; local mặc định giữ MobileNetV2Mid.
+
+Xem [DEPLOYMENT.md](DEPLOYMENT.md) để cấu hình PostgreSQL, Pinata, Groq, Fly Volume và GitHub Actions. CI/CD chỉ deploy production từ `master` sau kiểm thử; AI local không cần triển khai.

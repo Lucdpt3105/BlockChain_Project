@@ -1,0 +1,13 @@
+*
+!Dockerfile
+!package.json
+!package-lock.json
+!requirements-verification.txt
+!tsconfig.json
+!prisma/
+!prisma/**
+!src/
+!src/**
+!scripts/
+!scripts/copy-contracts.cjs
+!scripts/docker-entrypoint.sh

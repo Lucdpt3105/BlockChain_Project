@@ -7,7 +7,7 @@ const path = require('node:path');
 const os = require('node:os');
 
 // Every run uses a new PostgreSQL schema and a new upload directory, never app data.
-require('./local-config.cjs');
+if (!process.env.DATABASE_URL) require('./local-config.cjs');
 const backendRoot = path.resolve(__dirname, '..');
 const schema = `verification_test_${randomUUID().replaceAll('-', '')}`;
 const db = new URL(process.env.DATABASE_URL);
