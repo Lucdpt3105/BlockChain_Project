@@ -12,10 +12,13 @@ primary_region = "iad"
   STORAGE_MODE = "pinata"
   TRUST_PROXY_HOPS = "1"
   MODERATION_MAX_CONCURRENT = "1"
+  MODERATION_PROVIDER = "remote"
   MODERATION_MODEL_NAME = "MobileNetV2"
+  MODERATION_TIMEOUT_MS = "60000"
   NODE_OPTIONS = "--max-old-space-size=256"
   MALLOC_ARENA_MAX = "2"
   VIPS_CONCURRENCY = "1"
+  UV_THREADPOOL_SIZE = "2"
 
 [deploy]
   release_command = "npx prisma migrate deploy"

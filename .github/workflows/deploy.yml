@@ -81,6 +81,13 @@ jobs:
         working-directory: backend
       - run: npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
         working-directory: backend
+      - run: node --test scripts/test-moderation-remote.cjs ../deploy/railway-nsfw/test.cjs
+        working-directory: backend
+      - run: npm ci && npm test
+        working-directory: deploy/railway-nsfw
+      - run: node --test scripts/test-moderation-service.cjs
+        working-directory: backend
+      - run: docker build -t artmarket-nsfw:ci deploy/railway-nsfw
       - run: npm ci && npm run build
         working-directory: client
       - run: npx playwright install --with-deps chromium

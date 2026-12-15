@@ -1,10 +1,10 @@
 # Vercel client + Fly.io backend + Groq
 
-Điểm bắt đầu và script triển khai: [`deploy/README.md`](deploy/README.md). Cấu hình demo tiết kiệm dùng MobileNetV2, 512 MB ở `iad`; xem [dự toán dưới 5 USD/tháng](deploy/BUDGET.md) và điều kiện đo RAM trước khi sử dụng rộng rãi.
+Điểm bắt đầu và script triển khai: [`deploy/README.md`](deploy/README.md). API Fly dùng 512 MB ở `iad`, NSFW MobileNetV2 chạy riêng trên Railway Free; xem [dự toán dưới 5 USD/tháng](deploy/BUDGET.md).
 
 ## Kiến trúc và luồng cập nhật
 
-- Vercel chạy Next.js. Fly.io chạy Express, NSFWJS và Python pHash.
+- Vercel chạy Next.js. Fly.io chạy Express và Python pHash; [Railway Free](deploy/railway-nsfw/README.md) chạy NSFWJS riêng.
 - PostgreSQL dùng dịch vụ cloud riêng; không dùng database localhost.
 - Pinata lưu ảnh/metadata; Fly Volume lưu hồ sơ và bằng chứng kiểm duyệt.
 - Chat dùng Groq trực tiếp khi `AI_BOT_URL`/`AI_BOT_SHARED_SECRET` không được đặt. Không cần deploy `ai_service`.
@@ -32,7 +32,7 @@ fly apps create YOUR-APP
 fly volumes create artmarket_data --region iad --size 1 --app YOUR-APP
 ```
 
-File `backend/fly.toml` cấu hình Ashburn (`iad`), 1 shared CPU, 512 MB RAM, một volume 1 GB, NSFWJS MobileNetV2 và một inference đồng thời. Machine luôn chạy để duy trì blockchain listener. Đây là cấu hình demo cần đo RAM thực tế; không cam kết đủ RAM với mọi ảnh/tải. Đổi region trên app cũ không tự chuyển volume: phải backup và lập kế hoạch chuyển dữ liệu trước.
+File `backend/fly.toml` cấu hình Ashburn (`iad`), 1 shared CPU, 512 MB RAM, một volume 1 GB. Model MobileNetV2 chạy trên Railway, Fly gọi remote với một lượt kiểm duyệt đồng thời và timeout 60 giây. Machine luôn chạy để duy trì blockchain listener. Giữ 512 MB làm cấu hình khởi đầu; chỉ cân nhắc 256 MB sau khi đo toàn backend với upload/pHash thực tế. Đổi region trên app cũ không tự chuyển volume: phải backup và lập kế hoạch chuyển dữ liệu trước.
 
 Chỉ dùng **một Machine** với volume này. Volume không tự đồng bộ giữa nhiều Machine. Khi cần scale phải chuyển bằng chứng sang object storage và xem lại worker/listener.
 
@@ -51,9 +51,13 @@ Chỉ dùng **một Machine** với volume này. Volume không tự đồng bộ
 | `PINATA_API_KEY`, `PINATA_SECRET_API_KEY` | Credentials Pinata |
 | `GROQ_API_KEY` | Key Groq, chỉ lưu backend |
 | `GROQ_MODEL` | Model đang dùng thành công ở local |
+| `MODERATION_SERVICE_URL` | `https://YOUR-NSFW.up.railway.app/classify` |
+| `MODERATION_SHARED_SECRET` | Cùng secret ngẫu nhiên ít nhất 32 ký tự ở Railway |
 | `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` | Firebase Admin credentials |
 
 Không đặt `AI_BOT_URL`/`AI_BOT_SHARED_SECRET` trên Fly lúc này. Nếu từng đặt, xóa chúng để tránh chờ gọi AI local. `CHAIN_ID=11155111` và `STORAGE_MODE=pinata` đã có trong fly.toml.
+
+Deploy Railway trước theo [hướng dẫn NSFW](deploy/railway-nsfw/README.md). Fly được cấu hình `MODERATION_PROVIDER=remote`: thiếu URL/secret thì không khởi động; remote lỗi thì ảnh không được đăng, không tự chạy model local. `/ready` chỉ kiểm tra database, cần upload thử để xác nhận NSFW.
 
 Deploy thủ công lần đầu nếu cần:
 

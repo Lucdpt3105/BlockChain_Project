@@ -178,6 +178,6 @@ npm run dev:local
 
 ## Deploy Vercel + Fly.io
 
-Bắt đầu tại [`deploy/README.md`](deploy/README.md): script deploy, model NSFWJS miễn phí và [dự toán Fly dưới 5 USD/tháng](deploy/BUDGET.md) cho bản demo ít người dùng. Fly dùng MobileNetV2 để giảm RAM; local mặc định giữ MobileNetV2Mid.
+Bắt đầu tại [`deploy/README.md`](deploy/README.md): API trên Fly, NSFWJS MobileNetV2 riêng trên Railway Free và [dự toán Fly dưới 5 USD/tháng](deploy/BUDGET.md). Fly không nạp model khi dùng remote; local mặc định giữ MobileNetV2Mid.
 
 Xem [DEPLOYMENT.md](DEPLOYMENT.md) để cấu hình PostgreSQL, Pinata, Groq, Fly Volume và GitHub Actions. CI/CD chỉ deploy production từ `master` sau kiểm thử; AI local không cần triển khai.

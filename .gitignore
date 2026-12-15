@@ -3,6 +3,7 @@ node_modules/
 package-lock.json
 !backend/package-lock.json
 !client/package-lock.json
+!deploy/railway-nsfw/package-lock.json
 yarn.lock
 
 # Build & Dist outputs
