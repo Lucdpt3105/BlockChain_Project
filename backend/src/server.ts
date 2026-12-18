@@ -1,3 +1,4 @@
+import { prisma } from "./config/prisma";
 import { cleanExpiredUploads } from "./modules/artworks/verification";
 import express, { Request, Response } from "express";
 import cors from "cors";
@@ -11,6 +12,7 @@ import usersRoutes from "./modules/users/users.routes";
 import assistantRoutes from "./modules/assistant/assistant.routes";
 import collectionsRoutes from "./modules/collections/collections.routes";
 import adminRoutes from "./modules/admin/admin.routes";
+import socialRoutes from "./modules/social/social.routes";
 import { NextFunction } from "express";
 import rateLimit from "express-rate-limit";
 import { startBlockchainListener } from "./listeners/blockchainListener";
@@ -18,6 +20,7 @@ import { startBlockchainListener } from "./listeners/blockchainListener";
 dotenv.config();
 
 const app = express();
+if (process.env.TRUST_PROXY_HOPS) app.set("trust proxy", Number(process.env.TRUST_PROXY_HOPS));
 const PORT = process.env.PORT || 4000;
 
 // Cấu hình Middlewares bảo mật & CORS
@@ -41,7 +44,14 @@ app.use("/api/artworks", artworksRoutes);
 app.use("/api/users", usersRoutes);
 app.use("/api/collections", collectionsRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/social", socialRoutes);
 app.use("/api/assistant", assistantRoutes);
+
+// Deployment readiness includes database connectivity.
+app.get("/ready", async (_req: Request, res: Response) => {
+  try { await prisma.$queryRaw`SELECT 1`; res.json({ status: "ok" }); }
+  catch { res.status(503).json({ status: "unavailable" }); }
+});
 
 // Health check endpoint
 app.get("/health", (_req: Request, res: Response) => {
@@ -54,8 +64,9 @@ app.get("/health", (_req: Request, res: Response) => {
 });
 
 app.use((_req: Request, res: Response) => { res.status(404).json({ error: "Không tìm thấy API." }); });
-app.use((error: any, _req: Request, res: Response, _next: NextFunction) => {
-  res.status(error.code === "LIMIT_FILE_SIZE" ? 413 : 400).json({ error: error.code === "LIMIT_FILE_SIZE" ? "Ảnh tối đa 25 MB." : "Yêu cầu không hợp lệ. Hãy kiểm tra tệp và thử lại." });
+app.use((error: any, req: Request, res: Response, _next: NextFunction) => {
+  const avatar = req.path === "/api/users/me/avatar";
+  res.status(error.code === "LIMIT_FILE_SIZE" ? 413 : 400).json({ error: error.code === "LIMIT_FILE_SIZE" ? avatar ? "Avatar tối đa 4 MB." : "Ảnh tối đa 25 MB." : "Yêu cầu không hợp lệ. Hãy kiểm tra tệp và thử lại." });
 });
 
 // Khởi chạy Server

@@ -16,7 +16,7 @@ export const Navbar = ({ currentAccount, balance, isCorrectNetwork, onNavigate }
   return <header className="site-header content-width">
     <Link href="/" className="brand" aria-label="KRYPT — Trang chủ"><Image src={logo} alt="KRYPT" className="brand-logo" priority /></Link>
     <nav aria-label="Điều hướng chính">
-      <Link href="/">Khám phá</Link>
+      <Link href="/collections">Khám phá</Link>
       <Link href={user ? "/dashboard/collection" : "/login?next=%2Fdashboard%2Fcollection"}>Của tôi</Link>
       <Link href="/collections?tab=collections">Bộ sưu tập</Link>
       <Link href="/gallery">Trưng bày</Link>
@@ -25,7 +25,7 @@ export const Navbar = ({ currentAccount, balance, isCorrectNetwork, onNavigate }
     <div className="account-bar">
       {walletMatches && isCorrectNetwork && balance && <span className="wallet-balance">{balance} ETH</span>}
       {status === "loading" ? <span className="account-loading" aria-label="Đang tải tài khoản" /> : <details className="account-menu">
-        <summary className="account-trigger"><span className="account-avatar">{user?.username?.charAt(0).toUpperCase() || <FiUser />}</span><span>{user?.username || "Tài khoản"}</span><FiChevronDown /></summary>
+        <summary className="account-trigger"><span className="account-avatar">{user?.avatarUrl ? <img src={user.avatarUrl} alt="" /> : user?.username?.charAt(0).toUpperCase() || <FiUser />}</span><span>{user?.username || "Tài khoản"}</span><FiChevronDown /></summary>
         <div className="account-dropdown">
           {user ? <>
             <div className="account-dropdown-title">{user.username || "Thành viên KRYPT"}{user.walletAddress && <small>{shortenAddress(user.walletAddress)}</small>}</div>

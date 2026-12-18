@@ -1,0 +1,8 @@
+{
+  "name": "artmarket-nsfw-service",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": { "start": "node server.cjs", "test": "node --test test.cjs" },
+  "engines": { "node": ">=22.13.0" },
+  "dependencies": { "@tensorflow/tfjs": "4.22.0", "nsfwjs": "4.4.0" }
+}

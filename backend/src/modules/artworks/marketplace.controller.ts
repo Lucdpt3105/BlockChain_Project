@@ -19,7 +19,9 @@ export async function marketplaceArtworks(req: Request, res: Response): Promise<
       res.status(400).json({ error: "Bộ lọc không hợp lệ." }); return;
     }
     const currentIds = await currentMintedArtworkIds();
-    const visible: Prisma.ArtworkWhereInput = { OR: [{ id: { in: currentIds } }, { tokenId: null, status: ArtworkStatus.DRAFT }] };
+    const visible: Prisma.ArtworkWhereInput = query.nftOnly === "1"
+      ? { id: { in: currentIds } }
+      : { OR: [{ id: { in: currentIds } }, { tokenId: null, status: ArtworkStatus.DRAFT }] };
     const where: Prisma.ArtworkWhereInput = { ...visible, archivedAt: null };
     if (query.newOnly === "1") where.createdAt = { gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) };
     if (status === "listed" || minPrice !== null || maxPrice !== null) where.status = ArtworkStatus.LISTED;

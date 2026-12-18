@@ -4,6 +4,7 @@ import { AuthenticatedRequest } from "../../common/middlewares/auth.middleware";
 import { prisma } from "../../config/prisma";
 import { z } from "zod";
 import { publicUser } from "../auth/auth.service";
+import { listAvatars, uploadAvatar as saveAvatar } from "../../config/cloudinary";
 
 const profileSchema = z.object({
   username: z.string().trim().min(3).max(40).optional(),
@@ -12,6 +13,20 @@ const profileSchema = z.object({
 });
 
 export class UsersController {
+  static async avatars(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const cursor = typeof req.query.cursor === "string" && req.query.cursor.length < 500 ? req.query.cursor : undefined;
+      res.json({ success: true, ...(await listAvatars(req.user!.userId, cursor)) });
+    } catch (error) { res.status(503).json({ error: "Không tải được thư viện avatar Cloudinary." }); }
+  }
+  static async uploadAvatar(req: AuthenticatedRequest, res: Response): Promise<void> {
+    if (!req.file?.buffer) { res.status(400).json({ error: "Hãy chọn ảnh JPG, PNG, WebP hoặc AVIF dưới 4 MB." }); return; }
+    try {
+      const avatarUrl = await saveAvatar(req.user!.userId, req.file.buffer);
+      const updated = await prisma.user.update({ where: { id: req.user!.userId }, data: { avatarUrl } });
+      res.json({ success: true, user: publicUser(updated) });
+    } catch (error) { res.status(503).json({ error: "Không lưu được avatar lên Cloudinary. Hãy kiểm tra ảnh hoặc cấu hình." }); }
+  }
   static async unlinkWallet(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const user = await prisma.user.findUnique({ where: { id: req.user!.userId } });
@@ -57,7 +72,7 @@ export class UsersController {
       const normalizedAddress = walletAddress.toLowerCase();
 
       const user = await prisma.user.findUnique({
-        where: { walletAddress: normalizedAddress },
+        where: /^0x[a-f0-9]{40}$/.test(normalizedAddress) ? { walletAddress: normalizedAddress } : { id: walletAddress },
         include: {
           createdArtworks: {
             where: { archivedAt: null, OR: [{ tokenId: { not: null } }, { tokenId: null, status: ArtworkStatus.DRAFT }] },
