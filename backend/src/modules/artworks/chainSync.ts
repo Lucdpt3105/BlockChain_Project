@@ -20,9 +20,15 @@ export function parsedEvents(receipt: ethers.TransactionReceipt, contract: ether
 // Serialize reconciliation within this API process; every refresh derives current state
 // from chain and replays sales idempotently, including events missed while offline.
 let queue: Promise<unknown> = Promise.resolve();
+const pending = new Map<string, Promise<any>>();
+const syncedBlocks = new Map<string, number>();
 export function reconcileArtwork(id: string): Promise<any> {
+  const existing = pending.get(id);
+  if (existing) return existing;
   const task = queue.then(() => reconcile(id));
+  pending.set(id, task);
   queue = task.catch(() => undefined);
+  void task.finally(() => { pending.delete(id); }).catch(() => undefined);
   return task;
 }
 async function reconcile(id: string) {
@@ -36,13 +42,15 @@ async function reconcile(id: string) {
     market.getListing(nft.target, artwork.tokenId, { blockTag: block }),
   ]);
   // Bounded RPC ranges support providers with eth_getLogs limits.
-  const from = Number(process.env.DEPLOYMENT_BLOCK || 0);
+  // Replay an overlap for short reorgs. Advance only after the DB commit succeeds.
+  // On restart a full replay restores the cursor without requiring a schema change.
+  const from = Math.max(Number(process.env.DEPLOYMENT_BLOCK || 0), (syncedBlocks.get(id) ?? 12) - 12);
   const sales: ethers.EventLog[] = [];
   for (let start = from; start <= block; start += 2000) {
     const logs = await market.queryFilter(market.filters.ItemSold(null, null, nft.target), start, Math.min(start + 1999, block));
     for (const log of logs) if (log instanceof ethers.EventLog && Number(log.args.tokenId) === artwork.tokenId) sales.push(log);
   }
-  return prisma.$transaction(async tx => {
+  const updated = await prisma.$transaction(async tx => {
     const userFor = async (address: string) => {
       const walletAddress = address.toLowerCase();
       return tx.user.upsert({ where: { walletAddress }, update: {}, create: { walletAddress } });
@@ -57,8 +65,10 @@ async function reconcile(id: string) {
     }
     const owner = await userFor(ownerAddress);
     return tx.artwork.update({ where: { id }, data: {
-      ownerId: owner.id, status: listing.active ? "LISTED" : sales.length ? "SOLD" : "DRAFT",
+      ownerId: owner.id, status: listing.active ? "LISTED" : sales.length || await tx.transaction.count({ where: { artworkId: id } }) > 0 ? "SOLD" : "DRAFT",
       ...(listing.price > 0n ? { price: ethers.formatEther(listing.price) } : {}),
     } });
   });
+  syncedBlocks.set(id, block);
+  return updated;
 }

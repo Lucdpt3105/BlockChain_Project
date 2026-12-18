@@ -2,9 +2,10 @@ import "dotenv/config";
 import { ethers } from "ethers";
 import fs from "fs";
 import path from "path";
+import { ThrottledRpcProvider } from "./rpcProvider";
 
 const rpcUrl = process.env.RPC_URL || "http://127.0.0.1:8545";
-export const provider = new ethers.JsonRpcProvider(rpcUrl);
+export const provider = new ThrottledRpcProvider(rpcUrl);
 
 // Đường dẫn file contract đã được script export tự động
 const contractsDir = path.resolve(__dirname, "../contracts");
