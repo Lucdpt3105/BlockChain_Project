@@ -85,8 +85,7 @@ Mở `http://127.0.0.1:3000`. Next.js proxy `/api` và `/uploads` sang backend l
 Sau khi `npm install --package-lock=false` trong `client`, `backend`, `smart_contract` và bật Docker Desktop, chạy tại thư mục gốc:
 
 ```powershell
-
-
+npm run dev:local
 ```
 
 Launcher tự bật PostgreSQL, Hardhat, deploy/export contract, chuẩn bị schema, build backend, rồi chạy frontend/backend. Nó chỉ bật AI nếu đã có Python `.venv`, FAISS index, `llama-server` trong PATH và file GGUF. Mở `http://127.0.0.1:3000`. Nhấn `Ctrl+C` để dừng các process ứng dụng; container PostgreSQL được giữ để dùng lần sau. Nếu AI thiếu điều kiện chạy, widget báo AI local chưa sẵn sàng. Xem [hướng dẫn AI](ai_service/README.md) để chuẩn bị thủ công.
@@ -181,3 +180,5 @@ npm run dev:local
 Bắt đầu tại [`deploy/README.md`](deploy/README.md): API trên Fly, NSFWJS MobileNetV2 riêng trên Railway Free và [dự toán Fly dưới 5 USD/tháng](deploy/BUDGET.md). Fly không nạp model khi dùng remote; local mặc định giữ MobileNetV2Mid.
 
 Xem [DEPLOYMENT.md](DEPLOYMENT.md) để cấu hình PostgreSQL, Pinata, Groq, Fly Volume và GitHub Actions. CI/CD chỉ deploy production từ `master` sau kiểm thử; AI local không cần triển khai.
+
+Sau khi deploy, dùng `npm run seed:exhibition` trong backend để thêm tác phẩm trưng bày mẫu (không mint NFT); xem [lệnh seed production và cấp admin](deploy/README.md#dữ-liệu-trưng-bày-mẫu-và-cấp-admin).

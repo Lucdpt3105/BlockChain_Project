@@ -46,3 +46,25 @@ Kiểm tra `/ready`, đăng nhập, upload ảnh, kiểm duyệt/admin, mint và
 Đã kiểm tra: build backend và hai Docker image; 21 test qua (verification/admin, adapter remote, service và model thật), 2 test browser bỏ qua. Container NSFW Linux chạy ba lượt ảnh tổng hợp trong giới hạn **512 MB/1 CPU**, đỉnh RSS khoảng **186 MiB**; lượt đầu khoảng 3,9 giây, các lượt sau 1,3–1,5 giây. CI có bài kiểm tra container với cùng giới hạn. Đây chưa phải benchmark độ chính xác hoặc tải cloud thực tế; chưa chứng minh Fly có thể giảm xuống 256 MB.
 
 Việc thêm các file này chưa tạo app, chuyển dữ liệu hoặc triển khai tài nguyên cloud.
+
+## Dữ liệu trưng bày mẫu và cấp admin
+
+Sau khi deploy image mới và migration thành công, mở shell của backend bằng `fly ssh console --app YOUR-APP`. Trong thư mục `/app`, chạy:
+
+```sh
+npm run seed:exhibition
+```
+
+Mặc định tạo 24 tác phẩm trưng bày (`DRAFT`, giá 0, không có token), tối đa 6 hồ sơ mẫu và 6 bộ sưu tập theo chủ đề. Có thể đổi số lượng: `SEED_EXHIBITION_ARTWORKS=48 npm run seed:exhibition` (1–200). Script dùng `DATABASE_URL` và Pinata credentials của backend; ảnh gốc, thumbnail và metadata được pin lên IPFS, có sử dụng quota Pinata. Không cần ví, ETH hay RPC. Không dùng `seed:local` trên production.
+
+Chạy lại sẽ bỏ qua ID mẫu đã có, giữ nguyên chỉnh sửa và trạng thái lưu trữ của admin; tăng số lượng sẽ bổ sung phần còn thiếu. Nếu lỗi giữa chừng, sửa cấu hình rồi chạy lại. File đã pin trước khi lỗi có thể còn trên Pinata dù chưa có bản ghi database. Script chỉ thêm dữ liệu mẫu, không xóa dữ liệu hiện có.
+
+Hồ sơ mẫu không có thông tin đăng nhập hay quyền admin. Ảnh được tạo bằng mã; script lập dấu vân tay chống trùng, không tạo hồ sơ kiểm duyệt giả hoặc kết quả NSFW. Có thể quản lý và lưu trữ tác phẩm mẫu trong `/admin`.
+
+Để cấp admin cho một tài khoản thật đã đăng ký trên website production, trong cùng shell chạy:
+
+```sh
+npm run admin:grant -- --email "email-ban-cua-ban@example.com"
+```
+
+Không thêm `--local`. Người được cấp quyền cần đăng nhập lại và mở `/admin`. Seed không tự chạy khi deploy; cả hai lệnh đều là thao tác vận hành thủ công.

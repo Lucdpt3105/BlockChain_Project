@@ -15,6 +15,8 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "seed:local": "node scripts/seed-local.cjs",
+    "seed:exhibition": "node dist/seed/exhibition.js",
+    "test:seed:exhibition": "npm run build && node --test scripts/test-exhibition-seed.cjs",
     "seed:status": "node scripts/seed-status.cjs --local --verify-chain",
     "fingerprint:backfill": "tsx scripts/backfill-fingerprints.ts",
     "test:verification": "npm run build && node --test scripts/test-verification.cjs"

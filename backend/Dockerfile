@@ -11,6 +11,7 @@ RUN python3 -m venv /opt/verification \
 COPY tsconfig.json ./
 COPY src ./src
 COPY scripts/copy-contracts.cjs ./scripts/copy-contracts.cjs
+COPY scripts/admin-grant.cjs ./scripts/admin-grant.cjs
 RUN npx prisma generate && npm run build \
     && mkdir -p /app/uploads && chown -R node:node /app/uploads \
     && ln -s /data/private-uploads /app/private-uploads

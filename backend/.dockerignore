@@ -10,4 +10,5 @@
 !src/**
 !scripts/
 !scripts/copy-contracts.cjs
+!scripts/admin-grant.cjs
 !scripts/docker-entrypoint.sh
