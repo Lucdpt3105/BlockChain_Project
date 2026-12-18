@@ -44,12 +44,39 @@ export function avatarBio(index: number) {
 }
 
 // Fetch only URLs pinned in the checked-in public-domain manifest. No random images.
+let nextDownload = 0;
+async function fetchSeedImage(url: string): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    await new Promise(resolve => setTimeout(resolve, Math.max(0, nextDownload - Date.now())));
+    nextDownload = Date.now() + 1500;
+    const response = await fetch(url, {
+      headers: { "User-Agent": "ArtMarketDemo/1.0 (public-domain educational seed)" },
+      signal: AbortSignal.timeout(30000),
+    });
+    if (![429, 502, 503, 504].includes(response.status) || attempt >= 4) return response;
+    const retryAfter = response.headers.get("retry-after");
+    const seconds = retryAfter === null ? NaN : Number(retryAfter);
+    const serverWait = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(retryAfter || "") - Date.now();
+    const wait = Math.max(2000 * 2 ** attempt, Number.isFinite(serverWait) ? serverWait : 0);
+    // Do not hold a seed process indefinitely when the host requests a long cooldown.
+    if (wait > 60_000) return response;
+    await response.body?.cancel();
+    nextDownload = Date.now() + wait;
+    console.warn(`[Seed download] HTTP ${response.status}; retry ${attempt + 1}/4 in ${Math.ceil(wait / 1000)}s.`);
+  }
+}
+
 export async function downloadSeedImage(url: string, destination: string, avatar = false) {
   if (![...artworkSources, ...avatarSources].some(source => source.imageUrl === url)) throw new Error("Image URL is not in the seed source manifest.");
-  const response = await fetch(url, {
-    headers: { "User-Agent": "ArtMarketDemo/1.0 (public-domain educational seed)" },
-    signal: AbortSignal.timeout(30000),
-  });
+  // Wikimedia originals can be huge; request a thumbnail for small demo avatars.
+  let downloadUrl = url;
+  const parsed = new URL(url);
+  if (avatar && parsed.hostname === "upload.wikimedia.org" && parsed.pathname.startsWith("/wikipedia/commons/") && !parsed.pathname.includes("/thumb/")) {
+    const filename = parsed.pathname.slice(parsed.pathname.lastIndexOf("/") + 1);
+    parsed.pathname = parsed.pathname.replace("/wikipedia/commons/", "/wikipedia/commons/thumb/") + `/330px-${filename}`;
+    downloadUrl = parsed.toString();
+  }
+  const response = await fetchSeedImage(downloadUrl);
   if (!response.ok || !response.body) throw new Error(`Cannot download seed image (${response.status}): ${url}. Retry the seed later.`);
   const chunks: Buffer[] = [];
   let bytes = 0;

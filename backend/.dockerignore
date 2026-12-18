@@ -8,6 +8,8 @@
 !prisma/**
 !src/
 !src/**
+!knowledge/
+!knowledge/**
 !scripts/
 !scripts/copy-contracts.cjs
 !scripts/admin-grant.cjs

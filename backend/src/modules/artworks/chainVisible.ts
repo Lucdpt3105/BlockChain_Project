@@ -4,6 +4,20 @@ import { getArtNFTContract } from "../../config/blockchain";
 import { reconcileArtwork } from "./chainSync";
 
 export async function currentMintedArtworkIds(): Promise<string[]> {
+  // Public reads must not enqueue a full chain replay per filter/page request.
+  // Receipt confirmation and the listener maintain the production read model.
+  if (process.env.NODE_ENV === "production") {
+    const chainId = Number(process.env.CHAIN_ID);
+    if (!Number.isSafeInteger(chainId) || chainId <= 0) throw new Error("CHAIN_ID must be configured for production artwork visibility.");
+    const rows = await prisma.artwork.findMany({
+      where: {
+        tokenId: { not: null }, archivedAt: null,
+        OR: [{ seedRunId: null }, { seedRun: { chainId } }],
+      },
+      select: { id: true },
+    });
+    return rows.map(row => row.id);
+  }
   const minted = await prisma.artwork.findMany({
     where: { tokenId: { not: null }, archivedAt: null },
     select: { id: true, tokenId: true, metadataIpfsCid: true },

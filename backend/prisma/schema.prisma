@@ -1,5 +1,6 @@
 datasource db {
   provider = "postgresql"
+  // Use the same direct PostgreSQL URL for runtime, seeds and migrations.
   url      = env("DATABASE_URL")
 }
 

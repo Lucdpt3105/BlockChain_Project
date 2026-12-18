@@ -29,7 +29,12 @@ export async function seedExhibition(count = Number(process.env.SEED_EXHIBITION_
       const artist = await prisma.user.upsert({ where: { id: demoId("artist", index) }, update: {}, create: {
         id: demoId("artist", index), username: `ArtMarket Demo ${index + 1}`, bio: avatarBio(index),
       } });
-      await ensureSeedAvatar(artist, index);
+      // An optional portrait must not prevent creating the exhibition itself.
+      // Rerunning the seed will retry portraits for users without an avatar.
+      try { await ensureSeedAvatar(artist, index); }
+      catch (error) {
+        console.warn(`[Exhibition seed] Avatar ${index + 1} skipped: ${error instanceof Error ? error.message : String(error)}`);
+      }
       if (!artist.bio || artist.bio === "Hồ sơ mẫu cho bộ sưu tập trưng bày ArtMarket.") {
         await prisma.user.updateMany({ where: { id: artist.id, bio: artist.bio }, data: { bio: avatarBio(index) } });
       }

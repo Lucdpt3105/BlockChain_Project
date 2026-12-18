@@ -18,6 +18,8 @@ Nếu bắt đầu từ đầu, có thể tạo PostgreSQL trên [Neon Console](
 
 Cấu hình hiện tại dùng một kết nối trực tiếp cho cả Prisma Client và migration trên một backend instance. Nếu sau này dùng pooled URL cho runtime, cần bổ sung direct URL riêng cho migration.
 
+Khi chuyển từ Neon pooled sang direct: cập nhật secret `DATABASE_URL` trên Fly bằng connection string từ **Connect → tắt Connection pooling**, hostname không chứa `-pooler`. Giữ nguyên database, role và tham số TLS; bỏ `pgbouncer=true` nếu có. Thêm `connection_limit=5&connect_timeout=30` vào query string để giới hạn connection mỗi Prisma Client và cho phép chờ kết nối lâu hơn khi compute khởi động. Không cần `DIRECT_URL`: API, seed và `prisma migrate deploy` đều dùng `DATABASE_URL`. Sau khi đổi secret, deploy lại backend. Không chạy nhiều deploy/migration đồng thời; direct connection vẫn có thể chờ advisory lock nếu một migration khác đang giữ lock.
+
 Lần deploy đầu `prisma migrate deploy` sẽ tạo đầy đủ bảng, không seed dữ liệu demo. Workflow kiểm tra lịch sử migration trên PostgreSQL rỗng và so khớp với schema hiện tại.
 
 **Database local từng chạy `db push` không được áp dụng quy trình khởi tạo này trực tiếp.** Nếu chuyển dữ liệu cũ lên cloud, cần backup, kiểm tra schema và baseline migration riêng. Không dùng `migrate reset` hoặc đánh dấu migration applied hàng loạt khi chưa đối chiếu.
@@ -40,7 +42,7 @@ Chỉ dùng **một Machine** với volume này. Volume không tự đồng bộ
 
 | Biến | Giá trị |
 |---|---|
-| `DATABASE_URL` | PostgreSQL cloud |
+| `DATABASE_URL` | PostgreSQL direct; Neon hostname không có `-pooler`, thêm `connection_limit=5&connect_timeout=30`, giữ tham số TLS |
 | `JWT_SECRET` | Chuỗi ngẫu nhiên ít nhất 32 ký tự |
 | `CLIENT_URL` | `https://YOUR-CLIENT.vercel.app`, không có slash cuối |
 | `PUBLIC_API_URL` | `https://YOUR-APP.fly.dev` |
