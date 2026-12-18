@@ -3,3 +3,4 @@
 !package-lock.json
 !classifier.cjs
 !server.cjs
+!smoke.cjs

@@ -1,29 +1,40 @@
-# Dự toán Fly dưới 5 USD/tháng
+# Dự toán Fly API + Railway NSFW
 
-Giá kiểm tra ngày **15/12/2026**, USD, chưa thuế; dự toán trước credit. Mục tiêu là demo ít người dùng, không phải mức trần thanh toán tự động.
+Giá kiểm tra ngày **15/12/2026**, USD, trước thuế và trước credit/miễn phí. Mục tiêu là demo ít người dùng.
 
 | Hạng mục | Giả định | USD/tháng |
 | --- | --- | ---: |
-| Machine ở `iad` | shared-cpu-1x, 512 MB, 30 ngày liên tục | 3,69 |
-| Volume | 1 GB, giữ cả tháng | 0,15 |
-| Internet outbound | Ví dụ 5 GB, dự phòng mức 0,04 USD/GB cho traffic châu Á | 0,20 |
-| Snapshot | Trong 10 GB miễn phí của organization, không bị app khác dùng hết | 0,00 |
-| IPv4 dùng chung, IPv6, hostname Fly mặc định | Không mua IP riêng | 0,00 |
+| Fly Machine `iad` | shared-cpu-1x, 512 MB, chạy 30 ngày | 3,69 |
+| Fly volume | 1 GB trong tháng | 0,15 |
+| Fly internet outbound | Ví dụ tổng 5 GB, dự phòng 0,04 USD/GB | 0,20 |
+| Snapshot | Trong 10 GB miễn phí của organization | 0,00 |
+| Shared IPv4, IPv6, hostname Fly mặc định | Không mua IP riêng | 0,00 |
+| Railway NSFW | Free, usage trong 5 USD credit/tháng | 0,00 phải trả |
 | **Tổng ví dụ 30 ngày** | | **4,04** |
-| **Tổng ví dụ 31 ngày** | Machine và volume nhân 31/30, cùng traffic | **khoảng 4,17** |
+| **Tổng ví dụ 31 ngày** | Machine/volume nhân 31/30, cùng traffic | **khoảng 4,17** |
 
-Giá từ [Fly Resource Pricing](https://docs.fly.io/about/pricing) và [Fly Pricing](https://fly.io/pricing/). Egress thực tế phụ thuộc tuyến/edge/khu vực; 5 GB là giả định sử dụng, không phải dung lượng được tặng. Còn khoảng **0,83 USD** trong tháng 31 ngày cho migration Machine, lưu lượng khác và sai số. Thuế, app khác cùng organization, volume/IP dư, redeploy nhiều hoặc traffic tăng có thể làm vượt 5 USD. Kiểm tra Usage/Billing sau upload thử; dự toán không thay thế hóa đơn.
+[Fly Resource Pricing](https://docs.fly.io/about/pricing), [Railway Free](https://docs.railway.com/pricing/free-plan), [Railway usage](https://docs.railway.com/pricing). Egress thực tế phụ thuộc tuyến/edge/khu vực; 5 GB là ví dụ tổng traffic, không phải allowance. Release Machine cho migration, redeploy, app/volume/IP dư và thuế có thể vượt phần dư 0,83 USD của tháng 31 ngày. Không có trần thanh toán cứng trong cấu hình này.
 
-Fly hiện công bố personal **Free plan** có 5 USD usage mỗi tháng sau khi thêm thẻ, tối đa 3 Machines và 5 GB volumes. Xác nhận plan thực tế trong Billing: nếu đủ điều kiện và tổng usage trong hạn mức, tiền tài nguyên được credit bù có thể là 0 USD. **Vượt 5 USD sẽ tự chuyển Pay As You Go**, không tự ngắt. Không tính credit vào mức 4,04 USD trên để phương án vẫn có ý nghĩa với tài khoản trả theo usage.
+## Hóa đơn thực tế đã đối chiếu
 
-1 GB RAM ở `iad` đã khoảng 6,70 USD/30 ngày chỉ riêng Machine; cấu hình cũ 2 GB chạy liên tục không phù hợp ngân sách. Đổi region sang Singapore cũng cần tính lại giá, không áp dụng số `iad`.
+Hóa đơn tháng 11/2026 do chủ dự án cung cấp ghi volume 0,15 USD, dòng miễn `0,15 USD waived`, cuối cùng phải trả 0,00 USD. Thời gian CPU Singapore ghi 2.079 giây, khoảng 35 phút; không phải Machine chạy suốt tháng. Hóa đơn không chứng minh mọi mức dưới 5 USD đều sẽ được miễn ở kỳ sau. Không lưu hóa đơn hoặc thông tin cá nhân vào repository.
 
-## Các dịch vụ ngoài Fly
+Vì vậy, dự toán trên tính usage **trước miễn/credit**. Kiểm tra plan và mục Billing thực tế của organization; không dựa vào khoản nhỏ từng được miễn để tăng tài nguyên. Theo [Fly Pricing](https://fly.io/pricing/), personal Free có credit với điều kiện riêng, còn hóa đơn đã xem là Pay-as-you-go. Chưa chuyển plan hoặc chỉnh tài khoản cloud.
 
-- [Neon Free](https://neon.com/pricing): hiện có 100 CU-hours/tháng/project, 1 GB database và 5 GB egress/project. Theo dõi compute vì listener/DB queries có thể giữ database hoạt động; không mặc định scale-to-zero luôn xảy ra.
-- [Pinata Free](https://pinata.cloud/pricing): 1 GB storage, 10 GB bandwidth; bảng giá còn nêu 500 files và 10K requests. Một artwork có ảnh và metadata nên số artwork thấp hơn số files. Xác nhận quyền pin IPFS của tài khoản với API SDK hiện tại trước khi deploy; hết quota thì giảm demo/dọn dữ liệu phù hợp, không tự nâng gói.
-- [Vercel Hobby](https://vercel.com/docs/plans/hobby): dùng cho dự án cá nhân phi thương mại đúng điều khoản/hạn mức; xác nhận trước nếu marketplace dùng thương mại.
-- [Groq Free](https://console.groq.com/docs/rate-limits): AI chat tùy chọn, bị giới hạn theo model/tài khoản. Không cần nâng plan để chạy kiểm duyệt ảnh NSFWJS.
-- Sepolia/RPC dùng hạn mức miễn phí tài khoản hiện có; không chạy node Ethereum hoặc AI chat local trên Fly Machine này.
+## Giảm tải và kiểm soát chi phí
 
-Chi phí bên ngoài chỉ bằng 0 khi đủ điều kiện và trong quota. Giữ ảnh đi thẳng gateway Pinata để tránh chuyển ảnh công khai qua Fly không cần thiết. Không tạo thêm môi trường staging chạy liên tục trong cùng ngân sách.
+- Một Machine Fly, không HA/autoscaler, không staging chạy liên tục, giữ 512 MB. NSFW tách riêng giảm tải/đỉnh RAM nhưng **không giảm đơn giá máy** nếu vẫn cấp 512 MB.
+- 256 MB tại `iad` khoảng 2,19 USD/30 ngày; cùng volume và traffic ví dụ sẽ khoảng 2,54 USD. Đây chỉ là lựa chọn sau khi đo, chưa phải cấu hình mặc định hoặc cam kết đủ RAM. 1 GB đã khoảng 6,70 USD chỉ tiền máy.
+- Fly gửi 150.528 byte RGB/lần kiểm duyệt: 1.000 ảnh khoảng 0,14 GiB payload, khoảng 0,006 USD ở mức 0,04 USD/GB, chưa tính giao thức. Nằm trong ví dụ 5 GB tổng outbound, không cộng thêm hai lần.
+- Railway Free có tối đa 512 MB/service, một replica, tự ngủ; thời gian chờ ngủ cũng tiêu usage. Hết 5 USD credit thì service dừng, không đăng ảnh khi NSFW chưa sẵn sàng. Không chọn Hobby (tối thiểu 5 USD/tháng) hoặc bật pinger giữ thức.
+- Không thêm database/volume/worker vào Railway NSFW. Dùng Usage dashboard cả Fly và Railway sau thử upload và vài ngày chạy. Không tự nâng gói hoặc tăng RAM.
+
+## Dịch vụ ngoài Fly/Railway
+
+- [Neon Free](https://neon.com/pricing): theo dõi quota compute, storage và egress. Listener/query thường xuyên có thể giữ database thức.
+- [Pinata Free](https://pinata.cloud/pricing): theo dõi storage/bandwidth/file count; ảnh và metadata là các file riêng. Xác nhận API pin IPFS hiện tại hoạt động với tài khoản.
+- [Vercel Hobby](https://vercel.com/docs/plans/hobby): đúng điều kiện dự án cá nhân và hạn mức của gói.
+- [Groq Free](https://console.groq.com/docs/rate-limits): chat tùy chọn theo quota model/tài khoản. Không chạy LLM local trên Fly hoặc Railway này.
+- Sepolia/RPC dùng quota tài khoản hiện có, không chạy node Ethereum.
+
+Các dịch vụ chỉ bằng 0 USD khi đủ điều kiện và trong quota; chưa bao gồm domain mua riêng hoặc dịch vụ trả phí khác.

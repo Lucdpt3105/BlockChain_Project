@@ -116,7 +116,7 @@ npx prisma db push
 npm run fingerprint:backfill
 ```
 
-Ở môi trường đã quản lý migration chuẩn, áp dụng migration `20261215_restore_verification` bằng `prisma migrate deploy` thay cho `db push`. Không reset database để xử lý lệch lịch sử. Linux dùng `.venv-verification/bin/python`; backend tự tìm venv này, hoặc chỉ định `VERIFICATION_PYTHON`. Venv nằm trong dự án, không cần cài thư viện Python toàn cục. NSFWJS chạy trong backend, độc lập với AI chat/Groq; CPU được hỗ trợ, lần tải model đầu có thể chậm.
+Ở môi trường đã quản lý migration chuẩn, áp dụng migration `20261215_restore_verification` bằng `prisma migrate deploy` thay cho `db push`. Không reset database để xử lý lệch lịch sử. Linux dùng `.venv-verification/bin/python`; backend tự tìm venv này, hoặc chỉ định `VERIFICATION_PYTHON`. Venv nằm trong dự án, không cần cài thư viện Python toàn cục. Local mặc định chạy NSFWJS trong backend; khi deploy, Fly gọi service NSFW riêng trên Railway theo [hướng dẫn](deploy/railway-nsfw/README.md). Kiểm duyệt độc lập với AI chat/Groq.
 
 Kiểm thử: `cd backend; npm run test:verification` (PostgreSQL Docker local, schema riêng), `npm run test:admin`. Bộ kiểm thử verification giả lập đầu ra model để kiểm tra nhánh lỗi/cảnh báo; bộ admin chạy model thật trên ảnh tổng hợp.
 

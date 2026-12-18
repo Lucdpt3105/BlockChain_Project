@@ -88,6 +88,7 @@ jobs:
       - run: node --test scripts/test-moderation-service.cjs
         working-directory: backend
       - run: docker build -t artmarket-nsfw:ci deploy/railway-nsfw
+      - run: docker run --rm --memory=512m --cpus=1 artmarket-nsfw:ci node smoke.cjs
       - run: npm ci && npm run build
         working-directory: client
       - run: npx playwright install --with-deps chromium

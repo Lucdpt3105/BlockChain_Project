@@ -44,6 +44,8 @@ Tests độc lập database: `cd backend; npm run build; node --test scripts/tes
 
 CI build/test cả service này. Deploy Railway kết nối repository qua dashboard riêng; GitHub workflow hiện chỉ triển khai Fly/Vercel. Bật chế độ đợi CI trong Railway nếu dashboard hỗ trợ; rollback khi test/deploy lỗi. ModelName phải khớp giữa Railway và Fly.
 
+Đã thử model trong Linux với `docker run --rm --memory=512m --cpus=1 artmarket-nsfw:local node smoke.cjs`: ba lượt thành công, đỉnh RSS khoảng 186 MiB, lần đầu 3,9 giây, lần sau 1,3–1,5 giây. Build image trước bằng `docker build -t artmarket-nsfw:local deploy/railway-nsfw` từ repository root. CI thực hiện cùng bài thử để bắt lỗi nạp model vượt RAM. Classifier dùng dynamic import cho model đã chọn; cách nạp CommonJS cũ có thể tốn bộ nhớ lớn khi đọc weight bundle và đã được thay thế.
+
 ## Chi phí
 
 Railway tính RAM/CPU theo thời gian service thức: [giá usage](https://docs.railway.com/pricing). Thời gian chờ ngủ cũng tiêu credit. Không thể suy ra số ảnh miễn phí chỉ từ thời gian inference. Theo dõi Usage thực tế; không tự nâng plan khi quota hết.
