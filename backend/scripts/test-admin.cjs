@@ -156,10 +156,17 @@ test('email-only users can exhibit artwork without wallet or gas', async () => {
   assert.equal(item.tokenId, null); assert.equal(item.status, 'DRAFT'); assert.equal(Number(item.price), 0);
   assert.ok((await request('/artworks', { token: null })).artworks.some(row => row.id === item.id));
   assert.equal((await request('/artworks/marketplace?search=Exhibition', { token: null })).total, 1);
+  assert.equal((await request('/artworks/marketplace?search=Exhibition&nftOnly=1', { token: null })).total, 0);
+  const exhibitCollection = await prisma.collection.create({ data: { name: 'Exhibition only', ownerId: secondAdmin.id } });
+  await prisma.artwork.update({ where: { id: item.id }, data: { collectionId: exhibitCollection.id } });
+  assert.equal((await request('/collections?search=Exhibition only', { token: null })).total, 1);
+  assert.equal((await request('/collections?search=Exhibition only&nftOnly=1', { token: null })).total, 0);
+  assert.equal((await request(`/collections/${exhibitCollection.id}?nftOnly=1`, { token: null })).collection.artworks.length, 0);
   await request(`/artworks/${item.id}/prepare-mint`, { method: 'POST', token }, 403);
   await request(`/admin/artworks/${item.id}`, { method: 'DELETE' }, 204);
   assert.equal((await request('/artworks/marketplace?search=Exhibition', { token: null })).total, 0);
   await prisma.artwork.delete({ where: { id: item.id } });
+  await prisma.collection.delete({ where: { id: exhibitCollection.id } });
 });
 
 test('deleting category and collection detaches rather than deletes artworks', async () => {

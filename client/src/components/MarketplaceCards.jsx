@@ -30,7 +30,7 @@ export function MarketplaceArtworkCard({ artwork, view }) {
 }
 
 export function MarketplaceCollectionCard({ collection, view }) {
-  return <Link href={`/collections/${collection.id}`} className={`market-card market-collection-card ${view === "list" ? "is-list" : ""}`}>
+  return <Link href={`/collections/${collection.id}?nftOnly=1`} className={`market-card market-collection-card ${view === "list" ? "is-list" : ""}`}>
     <div className="market-card-header"><span className="market-avatar">{creatorName(collection.owner).charAt(0).toUpperCase()}</span><span className="market-creator-name"><small>Creator</small><strong>{creatorName(collection.owner)}</strong></span></div>
     <ArtworkImage src={collection.coverImage} alt={`Ảnh bìa ${collection.name}`} />
     <div className="market-card-copy">

@@ -8,7 +8,7 @@ export const metadata = { title: "Khám phá NFT", description: "Khám phá tác
 export default async function CollectionsPage({ searchParams }) {
   const query = await searchParams;
   const isCollections = query?.tab === "collections";
-  const data = await getApiData(isCollections ? "/collections?limit=12" : "/artworks/marketplace?limit=12");
+  const data = await getApiData(isCollections ? "/collections?limit=12&nftOnly=1" : "/artworks/marketplace?limit=12&nftOnly=1");
   const items = isCollections ? data?.collections || [] : data?.artworks || [];
   const url = absoluteUrl("/collections");
   const schema = url ? { "@context": "https://schema.org", "@type": "CollectionPage", name: "Khám phá NFT KRYPT", url, mainEntity: { "@type": "ItemList", itemListElement: items.map((item, index) => ({ "@type": "ListItem", position: index + 1, name: item.name || item.title, url: absoluteUrl(isCollections ? `/collections/${item.id}` : `/artworks/${item.id}`) })) } } : null;
