@@ -184,3 +184,5 @@ Xem [DEPLOYMENT.md](DEPLOYMENT.md) để cấu hình PostgreSQL, Pinata, Groq, F
 Sau khi deploy, dùng `npm run seed:exhibition` trong backend để thêm tác phẩm trưng bày mẫu (không mint NFT); xem [lệnh seed production và cấp admin](deploy/README.md#dữ-liệu-trưng-bày-mẫu-và-cấp-admin).
 
 Cả seed local và seed trưng bày dùng tranh thật CC0 từ Cleveland Museum of Art và avatar chân dung public domain từ Wikimedia Commons. Mô tả/bio lưu nguồn và tác giả gốc; tài khoản được ghi rõ là hồ sơ demo. Cần Internet khi tạo mới dữ liệu seed.
+
+Avatar người dùng có thể tải lên Cloudinary từ `/profile/personal` khi backend có `CLOUDINARY_URL`; khóa chỉ nằm ở backend. Gallery hỗ trợ đăng ảnh trưng bày, lọc chủ đề, thích/bình luận tác phẩm và theo dõi nghệ sĩ. Xem [hướng dẫn cấu hình và migration](deploy/README.md#avatar-cloudinary-và-gallery-cộng-đồng).

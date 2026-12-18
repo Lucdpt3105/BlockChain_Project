@@ -29,6 +29,7 @@
 .profile-card { border: 0; border-bottom: 1px solid var(--krypt-rule); border-radius: 0; padding: 28px 0 42px; }
 .profile-card h2 { font-size: 27px; letter-spacing: -.035em; }
 .avatar-picker { margin: 6px 0 18px; }
+.account-avatar img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
 .avatar-picker-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .avatar-picker-actions .button { margin: 0; }
 .avatar-picker-actions input[type="file"] { display: none; }
