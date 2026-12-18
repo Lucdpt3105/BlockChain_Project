@@ -83,6 +83,8 @@ jobs:
         working-directory: backend
       - run: node --test scripts/test-moderation-remote.cjs ../deploy/railway-nsfw/test.cjs
         working-directory: backend
+      - run: node --test scripts/test-pinata-upload.cjs
+        working-directory: backend
       - run: npm ci && npm test
         working-directory: deploy/railway-nsfw
       - run: node --test scripts/test-moderation-service.cjs

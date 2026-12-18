@@ -3,6 +3,7 @@ import pinataSDK from "@pinata/sdk";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
+import { finished } from "stream/promises";
 
 const key = process.env.PINATA_API_KEY;
 const secret = process.env.PINATA_SECRET_API_KEY;
@@ -16,10 +17,21 @@ function requireLocal() {
   fs.mkdirSync(localDir, { recursive: true });
 }
 // Return a real retrievable URI. Local files are explicitly HTTP, never fake IPFS CIDs.
-export async function uploadFileToIPFS(filePath: string, _name: string): Promise<string> {
+export async function uploadFileToIPFS(filePath: string, name: string): Promise<string> {
   if (client) {
-    const result = await client.pinFileToIPFS(fs.createReadStream(filePath));
-    return `ipfs://${result.IpfsHash}`;
+    const file = await fs.promises.open(filePath, "r");
+    const stream = file.createReadStream();
+    // Observe errors immediately and finish closing before the caller removes its temp file.
+    const closed = finished(stream, { cleanup: true }).catch(() => undefined);
+    try {
+      const result = await client.pinFileToIPFS(stream, {
+        pinataMetadata: { name: name.trim() || path.basename(filePath) },
+      });
+      return `ipfs://${result.IpfsHash}`;
+    } finally {
+      stream.destroy();
+      await closed;
+    }
   }
   requireLocal();
   const hash = crypto.createHash("sha256").update(fs.readFileSync(filePath)).digest("hex");
