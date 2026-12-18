@@ -8,7 +8,7 @@ import { MarketplaceArtworkCard, MarketplaceCollectionCard } from "./Marketplace
 import { useMarketplace, useWalletBalance } from "../hooks";
 import { api } from "../utils/api";
 
-const tabs = [["all", "Tất cả tác phẩm"], ["collections", "Bộ sưu tập"], ["listed", "Đang mở bán"], ["new", "Mới phát hành"]];
+const tabs = [["all", "Tất cả NFT"], ["collections", "Bộ sưu tập"], ["listed", "Đang mở bán"], ["new", "Mới phát hành"]];
 const sorts = [["newest", "Mới nhất"], ["oldest", "Cũ nhất"], ["price_asc", "Giá thấp đến cao"], ["price_desc", "Giá cao đến thấp"], ["recent_sale", "Giao dịch gần đây"]];
 
 export default function CollectionsMarketplace() {
@@ -48,10 +48,11 @@ export default function CollectionsMarketplace() {
     const controller = new AbortController();
     const request = new URLSearchParams(query);
     request.delete("tab"); request.delete("view");
+    request.set("nftOnly", "1");
     if (tab === "listed") request.set("status", "listed");
     if (tab === "new") { request.set("newOnly", "1"); request.set("sort", "newest"); }
     setLoading(true); setError("");
-    api(tab === "collections" ? `/collections?${new URLSearchParams({ page: String(page), limit: "12", search })}` : `/artworks/marketplace?${request}`, { signal: controller.signal })
+    api(tab === "collections" ? `/collections?${new URLSearchParams({ page: String(page), limit: "12", search, nftOnly: "1" })}` : `/artworks/marketplace?${request}`, { signal: controller.signal })
       .then(result => { if (!controller.signal.aborted) setData(result); })
       .catch(() => { if (!controller.signal.aborted) setError("Không tải được dữ liệu. Hãy thử lại."); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -67,7 +68,7 @@ export default function CollectionsMarketplace() {
   return <div className="market-page">
     <Navbar currentAccount={currentAccount} balance={balance} isCorrectNetwork={isCorrectNetwork} onNavigate={() => router.push("/gallery")} />
     <main className="content-width market-main">
-      <header className="market-heading"><span className="section-index">KRYPT / COLLECTIONS</span><h1>Khám phá bộ sưu tập.</h1><p>Khám phá những tác phẩm nghệ thuật kỹ thuật số độc đáo.</p></header>
+      <header className="market-heading"><span className="section-index">KRYPT / EXPLORE</span><h1>{isCollections ? "Bộ sưu tập NFT." : "Khám phá NFT."}</h1><p>Tìm tác phẩm đã mint trên blockchain, khám phá bộ sưu tập và chọn NFT bạn muốn sở hữu.</p></header>
       <div className="market-topbar"><div className="market-search"><FiSearch /><input value={searchInput} onChange={event => setSearchInput(event.target.value)} placeholder="Tìm NFT, bộ sưu tập, nghệ sĩ hoặc Token ID" aria-label="Tìm kiếm tác phẩm" />{searchInput && <button type="button" aria-label="Xóa tìm kiếm" onClick={() => setSearchInput("")}><FiX /></button>}</div>{!isCollections && <button type="button" className="market-mobile-filter" onClick={() => setDrawer(true)}><FiSliders /> Bộ lọc {selected ? `(${selected})` : ""}</button>}</div>
       <nav className="market-tabs" aria-label="Loại nội dung">{tabs.map(([key, label]) => <button type="button" key={key} className={tab === key ? "active" : ""} onClick={() => update({ tab: key === "all" ? null : key, status: key === "listed" ? null : params.get("status") })}>{label}</button>)}</nav>
       <div className="market-layout">

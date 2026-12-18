@@ -1,0 +1,47 @@
+# App name is supplied by --app / GitHub variable FLY_APP_NAME.
+# Lowest-priced region; keep the cloud database nearby too.
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  PORT = "4000"
+  CHAIN_ID = "11155111"
+  STORAGE_MODE = "pinata"
+  TRUST_PROXY_HOPS = "1"
+  MODERATION_MAX_CONCURRENT = "1"
+  MODERATION_PROVIDER = "remote"
+  MODERATION_MODEL_NAME = "MobileNetV2"
+  MODERATION_TIMEOUT_MS = "60000"
+  NODE_OPTIONS = "--max-old-space-size=256"
+  MALLOC_ARENA_MAX = "2"
+  VIPS_CONCURRENCY = "1"
+  UV_THREADPOOL_SIZE = "2"
+
+[deploy]
+  release_command = "npx prisma migrate deploy"
+
+[http_service]
+  internal_port = 4000
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "30s"
+    interval = "30s"
+    timeout = "5s"
+    method = "GET"
+    path = "/ready"
+
+[[mounts]]
+  source = "artmarket_data"
+  destination = "/data"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory = "512mb"

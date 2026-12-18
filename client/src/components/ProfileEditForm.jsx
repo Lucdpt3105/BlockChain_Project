@@ -6,12 +6,13 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { ProfileFormSchema } from "../schemas/artwork";
 import { useMarketplace } from "../hooks";
 import { api } from "../utils/api";
+import AvatarPicker from "./AvatarPicker";
 
 export default function ProfileEditForm() {
   const { currentAccount, connectWallet, updateProfile } = useMarketplace();
   const [feedback, setFeedback] = useState("");
   const [isSaving, setIsSaving] = useState(false);
-  const { register, handleSubmit, reset, formState: { errors } } = useForm({
+  const { register, handleSubmit, reset, setValue, watch, formState: { errors } } = useForm({
     resolver: zodResolver(ProfileFormSchema),
     defaultValues: { username: "", bio: "", avatarUrl: "" },
     mode: "onBlur",
@@ -55,6 +56,7 @@ export default function ProfileEditForm() {
 
       <label htmlFor="profile-avatar">URL ảnh đại diện</label>
       <input id="profile-avatar" type="url" {...register("avatarUrl")} placeholder="https://…" />
+      <AvatarPicker value={watch("avatarUrl")} onChange={url => setValue("avatarUrl", url, { shouldDirty: true })} />
       {errors.avatarUrl && <p className="field-error">{errors.avatarUrl.message}</p>}
 
       {feedback && <p className="form-feedback" role="status">{feedback}</p>}

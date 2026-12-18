@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { FiMessageCircle, FiSend, FiX } from "react-icons/fi";
+import Image from "next/image";
+import logo from "../assets/logo.png";
 import { api } from "../utils/api";
 
 const AssistantChat = () => {
@@ -8,7 +10,6 @@ const AssistantChat = () => {
   const [messages, setMessages] = useState([]);
   const [isSending, setIsSending] = useState(false);
   const [availability, setAvailability] = useState("checking");
-  const [provider, setProvider] = useState(null);
   const inputRef = useRef(null);
 
   useEffect(() => {
@@ -17,7 +18,7 @@ const AssistantChat = () => {
     const check = async () => {
       try {
         const status = await api("/assistant/status", { cache: "no-store" });
-        if (active) { setAvailability(status.available ? "ready" : "offline"); setProvider(status.provider || null); }
+        if (active) setAvailability(status.available ? "ready" : "offline");
       } catch {
         if (active) setAvailability("offline");
       }
@@ -41,7 +42,6 @@ const AssistantChat = () => {
     setIsSending(true);
     try {
       const response = await api("/assistant/chat", { method: "POST", body: { message: question } });
-      if (response.provider) setProvider(response.provider);
       setMessages((items) => [...items, { role: "assistant", text: response.answer, citations: response.citations || [] }]);
     } catch (error) {
       setMessages((items) => [...items, { role: "assistant", text: error.message, isError: true }]);
@@ -56,15 +56,12 @@ const AssistantChat = () => {
       {isOpen && (
         <section className="assistant-panel" aria-live="polite">
           <header>
-            <div>
-              <strong>Trợ lý ArtMarket</strong>
-              <span>{availability === "ready" ? provider === "groq" ? "Đang dùng Groq vì AI local chưa sẵn sàng" : "Hỏi về mint, mua bán, MetaMask" : availability === "checking" ? "Đang kiểm tra AI…" : "AI trên máy chủ local đang tắt"}</span>
-            </div>
+            <Image src={logo} alt="KRYPT" className="assistant-brand" />
             <button className="assistant-close" type="button" onClick={toggle} aria-label="Đóng trợ lý"><FiX /></button>
           </header>
           <div className="assistant-messages">
-            {!messages.length && <p className="assistant-welcome">Mình chỉ trả lời theo tài liệu của dự án. Đừng gửi seed phrase hoặc private key.</p>}
-            {availability === "offline" && <p className="assistant-message error" role="status">AI trên máy chủ local đang tắt và Groq chưa sẵn sàng nên hiện chưa sử dụng được. Xem <a href="/how-it-works">Hướng dẫn sử dụng</a> và thử lại khi bot được bật.</p>}
+            {!messages.length && <p className="assistant-welcome">Hello 👋</p>}
+            {availability === "offline" && <p className="assistant-message error" role="status">Trợ lý tạm thời chưa sẵn sàng. Xem <a href="/how-it-works">Hướng dẫn sử dụng</a> và thử lại sau.</p>}
             {messages.map((item, index) => (
               <article className={`assistant-message ${item.role} ${item.isError ? "error" : ""}`} key={`${item.role}-${index}`}>
                 <p>{item.text}</p>

@@ -18,3 +18,4 @@
   --input: 240 5% 26%;
   --ring: 239 84% 67%;
 }
+.admin-theme .admin-brand-logo { display: block; width: 116px; height: auto; object-fit: contain; }

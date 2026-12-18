@@ -1,5 +1,6 @@
 import Providers from "./providers";
 import "../src/index.css";
+import "../src/interior-evolution.css";
 import { siteUrl } from "./lib/seo";
 
 export const metadata = {

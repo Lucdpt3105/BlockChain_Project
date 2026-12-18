@@ -115,7 +115,7 @@ npx prisma db push
 npm run fingerprint:backfill
 ```
 
-Ở môi trường đã quản lý migration chuẩn, áp dụng migration `20261215_restore_verification` bằng `prisma migrate deploy` thay cho `db push`. Không reset database để xử lý lệch lịch sử. Linux dùng `.venv-verification/bin/python`; backend tự tìm venv này, hoặc chỉ định `VERIFICATION_PYTHON`. Venv nằm trong dự án, không cần cài thư viện Python toàn cục. NSFWJS chạy trong backend, độc lập với AI chat/Groq; CPU được hỗ trợ, lần tải model đầu có thể chậm.
+Ở môi trường đã quản lý migration chuẩn, áp dụng migration `20261215_restore_verification` bằng `prisma migrate deploy` thay cho `db push`. Không reset database để xử lý lệch lịch sử. Linux dùng `.venv-verification/bin/python`; backend tự tìm venv này, hoặc chỉ định `VERIFICATION_PYTHON`. Venv nằm trong dự án, không cần cài thư viện Python toàn cục. Local mặc định chạy NSFWJS trong backend; khi deploy, Fly gọi service NSFW riêng trên Railway theo [hướng dẫn](deploy/railway-nsfw/README.md). Kiểm duyệt độc lập với AI chat/Groq.
 
 Kiểm thử: `cd backend; npm run test:verification` (PostgreSQL Docker local, schema riêng), `npm run test:admin`. Bộ kiểm thử verification giả lập đầu ra model để kiểm tra nhánh lỗi/cảnh báo; bộ admin chạy model thật trên ảnh tổng hợp.
 
@@ -174,3 +174,15 @@ npm run dev:local
 - Smart contract dùng local chain khi demo. Để chạy giao dịch công khai trên Sepolia, deploy và export hai contract theo [hướng dẫn Sepolia](smart_contract/README.md), rồi kiểm tra `npm run check:chain` trong `backend/` trước khi host.
 - Các thao tác marketplace phải hoàn tất giao dịch trên chain; backend xác minh receipt rồi mới đồng bộ dữ liệu.
 - Xem `Myself/Phase.md` và `Myself/Knowledge.md` để đọc kế hoạch và ghi chú thiết kế của nhóm.
+
+## Deploy Vercel + Fly.io
+
+Bắt đầu tại [`deploy/README.md`](deploy/README.md): API trên Fly, NSFWJS MobileNetV2 riêng trên Railway Free và [dự toán Fly dưới 5 USD/tháng](deploy/BUDGET.md). Fly không nạp model khi dùng remote; local mặc định giữ MobileNetV2Mid.
+
+Xem [DEPLOYMENT.md](DEPLOYMENT.md) để cấu hình PostgreSQL, Pinata, Groq, Fly Volume và GitHub Actions. CI/CD chỉ deploy production từ `master` sau kiểm thử; AI local không cần triển khai.
+
+Sau khi deploy, dùng `npm run seed:exhibition` trong backend để thêm tác phẩm trưng bày mẫu (không mint NFT); xem [lệnh seed production và cấp admin](deploy/README.md#dữ-liệu-trưng-bày-mẫu-và-cấp-admin).
+
+Cả seed local và seed trưng bày dùng tranh thật CC0 từ Cleveland Museum of Art và avatar chân dung public domain từ Wikimedia Commons. Mô tả/bio lưu nguồn và tác giả gốc; tài khoản được ghi rõ là hồ sơ demo. Cần Internet khi tạo mới dữ liệu seed.
+
+Avatar người dùng có thể tải lên Cloudinary từ `/profile/personal` khi backend có `CLOUDINARY_URL`; khóa chỉ nằm ở backend. Gallery hỗ trợ đăng ảnh trưng bày, lọc chủ đề, thích/bình luận tác phẩm và theo dõi nghệ sĩ. Xem [hướng dẫn cấu hình và migration](deploy/README.md#avatar-cloudinary-và-gallery-cộng-đồng).
