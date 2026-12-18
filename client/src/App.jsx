@@ -105,6 +105,9 @@ const App = () => {
               canExhibit={Boolean(user)}
               canTransact={canTransact}
               currentAccount={currentAccount}
+              walletAddress={user?.walletAddress}
+              isCorrectNetwork={isCorrectNetwork}
+              contractsReady={contractsReady}
               isLoading={isLoading}
               onClose={() => setShowCreate(false)}
               onConnect={connectWallet}

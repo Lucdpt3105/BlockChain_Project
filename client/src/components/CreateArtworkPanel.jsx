@@ -6,10 +6,12 @@ import { api } from "../utils/api";
 import ArtworkVerificationFeedback from "./ArtworkVerificationFeedback";
 import VerificationDrawer from "./VerificationDrawer";
 import { FiArrowUpRight, FiX } from "react-icons/fi";
+import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArtworkFormSchema } from "../schemas/artwork";
 import { useImagePreview } from "../hooks";
+import { networkName } from "../utils/network";
 
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const MAX_IMAGE_SIZE = 25 * 1024 * 1024;
@@ -18,6 +20,9 @@ export const CreateArtworkPanel = ({
   canTransact,
   canExhibit,
   currentAccount,
+  walletAddress,
+  isCorrectNetwork,
+  contractsReady,
   isLoading,
   onClose,
   onConnect,
@@ -32,6 +37,17 @@ export const CreateArtworkPanel = ({
     mode: "onBlur",
   });
   const mode = watch("mode");
+  const mintBlockReason = !walletAddress
+    ? "Hãy liên kết MetaMask với tài khoản KRYPT trong Hồ sơ → Ví Blockchain."
+    : !currentAccount
+      ? "Hãy kết nối MetaMask với trang KRYPT."
+      : currentAccount.toLowerCase() !== walletAddress.toLowerCase()
+        ? "MetaMask đang chọn ví khác với ví đã liên kết trong KRYPT."
+        : !isCorrectNetwork
+          ? `Hãy chuyển MetaMask sang mạng ${networkName}.`
+          : !contractsReady
+            ? "Contract NFT chưa sẵn sàng trên mạng đã chọn."
+            : "";
   const { getAccessToken } = useAuth();
   const [verification, setVerification] = useState(null);
   const [checking, setChecking] = useState(false);
@@ -138,6 +154,7 @@ export const CreateArtworkPanel = ({
         <button type="submit" disabled={!(mode === "exhibit" ? canExhibit : canTransact) || isLoading || isSubmitting || checking || !eligible} className="button primary">
           {isLoading || isSubmitting ? "Đang xử lý…" : mode === "exhibit" ? "Đăng để trưng bày" : "Tạo NFT"}<FiArrowUpRight />
         </button>
+        {mode === "mint" && mintBlockReason && <p className="form-hint" role="status">{mintBlockReason} {!walletAddress && <Link href="/profile/wallet">Liên kết ví</Link>}</p>}
         <p className="form-hint">{mode === "exhibit" ? "Ảnh sẽ xuất hiện trong gallery. Bạn có thể tạo NFT sau." : "Tạo NFT trước, đăng bán sau. Chỉ dùng ETH thử nghiệm."}</p>
         {mode === "mint" && !currentAccount && <button type="button" onClick={onConnect} className="text-link">Kết nối ví để tiếp tục <FiArrowUpRight /></button>}
       </form>

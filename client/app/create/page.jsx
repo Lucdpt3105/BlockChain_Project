@@ -24,6 +24,9 @@ export default function CreateArtworkPage() {
         canExhibit={true}
         canTransact={Boolean(walletMatches && isCorrectNetwork && contractsReady)}
         currentAccount={currentAccount}
+        walletAddress={user.walletAddress}
+        isCorrectNetwork={isCorrectNetwork}
+        contractsReady={contractsReady}
         isLoading={isLoading}
         onClose={() => router.push("/")}
         onConnect={connectWallet}
