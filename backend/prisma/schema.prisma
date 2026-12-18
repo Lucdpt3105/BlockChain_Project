@@ -49,6 +49,10 @@ model User {
   verifications ArtworkVerification[]
   evidence AuthorshipEvidence[]
   moderationDecisions ModerationDecision[]
+  artworkLikes ArtworkLike[]
+  artworkComments ArtworkComment[]
+  following ArtistFollow[] @relation("Following")
+  followers ArtistFollow[] @relation("Followers")
 }
 
 model AuthToken {
@@ -106,6 +110,8 @@ model Artwork {
   fingerprint ArtworkFingerprint?
   verifications ArtworkVerification[]
   verificationMatches VerificationMatch[]
+  likes ArtworkLike[]
+  comments ArtworkComment[]
 
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
@@ -113,6 +119,37 @@ model Artwork {
   @@unique([seedRunId, seedIndex])
   @@index([categoryId])
   @@index([archivedAt])
+}
+
+model ArtworkLike {
+  userId String
+  artworkId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  artwork Artwork @relation(fields: [artworkId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  @@id([userId, artworkId])
+  @@index([artworkId])
+}
+
+model ArtworkComment {
+  id String @id @default(uuid())
+  userId String
+  artworkId String
+  body String @db.VarChar(1000)
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  artwork Artwork @relation(fields: [artworkId], references: [id], onDelete: Cascade)
+  @@index([artworkId, createdAt])
+}
+
+model ArtistFollow {
+  followerId String
+  artistId String
+  follower User @relation("Following", fields: [followerId], references: [id], onDelete: Cascade)
+  artist User @relation("Followers", fields: [artistId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  @@id([followerId, artistId])
+  @@index([artistId])
 }
 
 model Transaction {

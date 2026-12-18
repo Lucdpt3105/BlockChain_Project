@@ -182,3 +182,5 @@ Bắt đầu tại [`deploy/README.md`](deploy/README.md): API trên Fly, NSFWJS
 Xem [DEPLOYMENT.md](DEPLOYMENT.md) để cấu hình PostgreSQL, Pinata, Groq, Fly Volume và GitHub Actions. CI/CD chỉ deploy production từ `master` sau kiểm thử; AI local không cần triển khai.
 
 Sau khi deploy, dùng `npm run seed:exhibition` trong backend để thêm tác phẩm trưng bày mẫu (không mint NFT); xem [lệnh seed production và cấp admin](deploy/README.md#dữ-liệu-trưng-bày-mẫu-và-cấp-admin).
+
+Cả seed local và seed trưng bày dùng tranh thật CC0 từ Cleveland Museum of Art và avatar chân dung public domain từ Wikimedia Commons. Mô tả/bio lưu nguồn và tác giả gốc; tài khoản được ghi rõ là hồ sơ demo. Cần Internet khi tạo mới dữ liệu seed.

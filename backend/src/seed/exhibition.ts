@@ -7,7 +7,7 @@ import { prisma } from "../config/prisma";
 import { uploadFileToIPFS, uploadJSONToIPFS } from "../config/pinata";
 import { processArtworkImage } from "../common/utils/imageProcessor";
 import { fingerprint } from "../modules/artworks/verification";
-import { artThemes, generateSeedImage, seedArtworkDetails } from "./artworkData";
+import { seedThemes as artThemes, artworkTheme, artworkSource, sourceDescription, sourceMetadata, avatarBio, downloadSeedImage, ensureSeedAvatar } from "./sourceImages";
 
 // A separate namespace from the Hardhat seed, stable across restarts and reruns.
 function demoId(kind: string, index: number): string {
@@ -24,31 +24,39 @@ export async function seedExhibition(count = Number(process.env.SEED_EXHIBITION_
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), "artmarket-exhibition-"));
   let created = 0;
   try {
+    // Run separately so reruns can also fill missing demo avatars.
+    for (let index = 0; index < Math.min(count, artThemes.length); index++) {
+      const artist = await prisma.user.upsert({ where: { id: demoId("artist", index) }, update: {}, create: {
+        id: demoId("artist", index), username: `ArtMarket Demo ${index + 1}`, bio: avatarBio(index),
+      } });
+      await ensureSeedAvatar(artist, index);
+      if (!artist.bio || artist.bio === "Hồ sơ mẫu cho bộ sưu tập trưng bày ArtMarket.") {
+        await prisma.user.updateMany({ where: { id: artist.id, bio: artist.bio }, data: { bio: avatarBio(index) } });
+      }
+    }
     for (let index = 0; index < count; index++) {
       const id = demoId("artwork", index);
       if (await prisma.artwork.findUnique({ where: { id }, select: { id: true } })) continue;
       const themeIndex = index % artThemes.length;
-      const theme = artThemes[themeIndex];
-      const { title } = seedArtworkDetails(index, "exhibition-demo-v1");
-      const description = `Tác phẩm trưng bày mẫu thuộc chủ đề ${theme.name.toLowerCase()}. Ảnh được tạo bằng mã cho bản demo ArtMarket.`;
+      const theme = artworkTheme(index);
+      const source = artworkSource(index);
+      const { title } = source;
+      const description = sourceDescription(index);
       const original = path.join(temp, `${id}.png`);
       let thumbnailPath: string | undefined;
       try {
-        await generateSeedImage(index, "exhibition-demo-v1", original);
+        await downloadSeedImage(source.imageUrl, original);
         const { sha256, pHash, algorithmVersion } = await fingerprint(original);
         const processed = await processArtworkImage(original, `${id}-${path.basename(temp)}.png`);
         thumbnailPath = processed.thumbnailPath;
         const originalIpfsCid = await uploadFileToIPFS(original, title);
         const thumbnailUrl = await uploadFileToIPFS(thumbnailPath, `${title} preview`);
-        const metadataIpfsCid = await uploadJSONToIPFS({ name: title, description, image: originalIpfsCid, external_url: thumbnailUrl }, title);
+        const metadataIpfsCid = await uploadJSONToIPFS({ name: title, description, image: originalIpfsCid, external_url: thumbnailUrl, ...sourceMetadata(index) }, title);
         const inserted = await prisma.$transaction(async tx => {
-          const artist = await tx.user.upsert({ where: { id: demoId("artist", themeIndex) }, update: {}, create: {
-            id: demoId("artist", themeIndex), username: `ArtMarket Demo ${themeIndex + 1}`,
-            bio: "Hồ sơ mẫu cho bộ sưu tập trưng bày ArtMarket.",
-          } });
+          const artist = await tx.user.findUniqueOrThrow({ where: { id: demoId("artist", themeIndex) } });
           const category = await tx.category.upsert({ where: { slug: theme.slug }, update: {}, create: { slug: theme.slug, name: theme.name, description: theme.description } });
           const collection = await tx.collection.upsert({ where: { id: demoId("collection", themeIndex) }, update: {}, create: {
-            id: demoId("collection", themeIndex), name: `Trưng bày mẫu · ${theme.name}`, ownerId: artist.id,
+            id: demoId("collection", themeIndex), name: `Trưng bày mẫu ${themeIndex + 1}`, ownerId: artist.id,
             description: "Bộ sưu tập demo gồm các tác phẩm trưng bày miễn phí.",
           } });
           const result = await tx.artwork.createMany({ skipDuplicates: true, data: [{

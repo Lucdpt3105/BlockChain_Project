@@ -59,7 +59,9 @@ Mặc định tạo 24 tác phẩm trưng bày (`DRAFT`, giá 0, không có toke
 
 Chạy lại sẽ bỏ qua ID mẫu đã có, giữ nguyên chỉnh sửa và trạng thái lưu trữ của admin; tăng số lượng sẽ bổ sung phần còn thiếu. Nếu lỗi giữa chừng, sửa cấu hình rồi chạy lại. File đã pin trước khi lỗi có thể còn trên Pinata dù chưa có bản ghi database. Script chỉ thêm dữ liệu mẫu, không xóa dữ liệu hiện có.
 
-Hồ sơ mẫu không có thông tin đăng nhập hay quyền admin. Ảnh được tạo bằng mã; script lập dấu vân tay chống trùng, không tạo hồ sơ kiểm duyệt giả hoặc kết quả NSFW. Có thể quản lý và lưu trữ tác phẩm mẫu trong `/admin`.
+Hồ sơ mẫu không có thông tin đăng nhập hay quyền admin. Avatar là ảnh chụp chân dung nghệ sĩ lịch sử thuộc public domain, lấy từ Wikimedia Commons; bio ghi rõ nhân vật, tác giả ảnh và nguồn. Tác phẩm dùng tranh thật từ bộ sưu tập [CC0 của Cleveland Museum of Art](https://www.clevelandart.org/open-access), giữ tên tranh và tác giả gốc. Mô tả và metadata ghi nguồn, giấy phép và nêu rõ tài khoản demo không phải tác giả. Script lập dấu vân tay chống trùng, không tạo hồ sơ kiểm duyệt giả hoặc kết quả NSFW. Có thể quản lý và lưu trữ tác phẩm mẫu trong `/admin`.
+
+Danh sách 200 tranh và 6 chân dung được cố định trong `backend/src/seed/sources.json`, dùng chung với seed Hardhat local. Lần tạo mới cần Internet để tải ảnh, rồi ảnh được lưu qua storage của backend (Pinata trên production). Tải ảnh lỗi thì seed dừng, không thay bằng ảnh ngẫu nhiên. Avatar chỉ được điền khi đang trống; tác phẩm đã seed trước đó giữ nguyên ảnh và metadata, nhất là NFT đã mint. Để kiểm tra nguồn mới ở local, tạo phiên Hardhat mới rồi chạy lại `npm run seed:local` trong backend. Công cụ cập nhật danh mục nguồn dành cho người bảo trì: `node scripts/refresh-seed-sources.cjs`; cần kiểm tra lại danh sách trước khi dùng vì thứ tự nguồn quyết định chỉ số seed.
 
 Để cấp admin cho một tài khoản thật đã đăng ký trên website production, trong cùng shell chạy:
 

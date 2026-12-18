@@ -12,6 +12,7 @@ import usersRoutes from "./modules/users/users.routes";
 import assistantRoutes from "./modules/assistant/assistant.routes";
 import collectionsRoutes from "./modules/collections/collections.routes";
 import adminRoutes from "./modules/admin/admin.routes";
+import socialRoutes from "./modules/social/social.routes";
 import { NextFunction } from "express";
 import rateLimit from "express-rate-limit";
 import { startBlockchainListener } from "./listeners/blockchainListener";
@@ -43,6 +44,7 @@ app.use("/api/artworks", artworksRoutes);
 app.use("/api/users", usersRoutes);
 app.use("/api/collections", collectionsRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/social", socialRoutes);
 app.use("/api/assistant", assistantRoutes);
 
 // Deployment readiness includes database connectivity.

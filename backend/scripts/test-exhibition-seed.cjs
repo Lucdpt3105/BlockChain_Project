@@ -20,11 +20,31 @@ test('exhibition seed creates display records and preserves edits on rerun', asy
   const cwd = process.cwd();
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'exhibition-test-'));
   let prisma;
+  let sourceImages, realDownload;
   try {
     const pushed = spawnSync(process.execPath, [require.resolve('prisma/build/index.js'), 'db', 'push', '--skip-generate'], { cwd: path.resolve(__dirname, '..'), env: process.env, encoding: 'utf8' });
     assert.equal(pushed.status, 0, pushed.stderr);
     process.chdir(temp);
     prisma = require('../dist/config/prisma').prisma;
+    sourceImages = require('../dist/seed/sourceImages');
+    assert.equal(sourceImages.artworkSources.length, 200);
+    assert.equal(new Set(sourceImages.artworkSources.map(item => item.imageUrl)).size, 200);
+    assert.equal(sourceImages.avatarSources.length, 6);
+    for (const source of sourceImages.artworkSources) {
+      assert.equal(source.license, 'CC0-1.0');
+      assert.ok(source.artist && source.title && source.sourceUrl);
+      assert.equal(new URL(source.imageUrl).hostname, 'openaccess-cdn.clevelandart.org');
+    }
+    for (const source of sourceImages.avatarSources) {
+      assert.equal(source.license, 'Public domain');
+      assert.ok(source.person && source.photographer && source.sourceUrl);
+    }
+    realDownload = sourceImages.downloadSeedImage;
+    // Storage and database stay real; use deterministic raster fixtures offline.
+    sourceImages.downloadSeedImage = async (url, file) => {
+      const hash = require('node:crypto').createHash('sha256').update(url).digest();
+      await require('sharp')({ create: { width: 320, height: 320, channels: 3, background: { r: hash[0], g: hash[1], b: hash[2] } } }).png().toFile(file);
+    };
     const { seedExhibition } = require('../dist/seed/exhibition');
     await assert.rejects(() => seedExhibition(201), /integer/);
     process.env.NODE_ENV = 'production';
@@ -42,19 +62,30 @@ test('exhibition seed creates display records and preserves edits on rerun', asy
       assert.equal(artwork.artist.email, null);
       assert.equal(artwork.artist.passwordHash, null);
       assert.equal(artwork.artist.role, 'USER');
+      assert.ok(artwork.artist.avatarUrl);
+      assert.match(artwork.artist.bio, /Hồ sơ demo.*Nguồn:/);
+      assert.match(artwork.description, /The Cleveland Museum of Art; CC0-1.0/);
       assert.ok(artwork.collectionId && artwork.categoryId && artwork.fingerprint);
       for (const uri of [artwork.originalIpfsCid, artwork.thumbnailUrl, artwork.metadataIpfsCid]) {
         assert.ok(fs.existsSync(path.join(temp, new URL(uri).pathname)));
       }
+      const metadata = JSON.parse(fs.readFileSync(path.join(temp, new URL(artwork.metadataIpfsCid).pathname), 'utf8'));
+      assert.equal(metadata.license, 'CC0-1.0');
+      assert.ok(metadata.creator && metadata.source.startsWith('https://clevelandart.org/art/'));
+      assert.ok(fs.existsSync(path.join(temp, new URL(artwork.artist.avatarUrl).pathname)));
     }
     const edited = await prisma.artwork.update({ where: { id: artworks[0].id }, data: { title: 'Admin edited', archivedAt: new Date() } });
+    const editedArtist = await prisma.user.update({ where: { id: edited.artistId }, data: { avatarUrl: 'https://example.com/custom-avatar.png', bio: 'Custom bio' } });
     assert.deepEqual(await seedExhibition(2), { created: 0, skipped: 2 });
     assert.deepEqual(await prisma.artwork.findUnique({ where: { id: edited.id } }), edited);
+    assert.deepEqual(await prisma.user.findUnique({ where: { id: editedArtist.id } }), editedArtist);
     assert.equal(await prisma.artwork.count(), 2);
     assert.equal(await prisma.transaction.count(), 0);
     assert.equal(await prisma.seedRun.count(), 0);
     assert.equal(await prisma.artworkVerification.count(), 0);
+    await assert.rejects(() => realDownload('https://example.com/random.jpg', path.join(temp, 'bad.png')), /manifest/);
   } finally {
+    if (sourceImages && realDownload) sourceImages.downloadSeedImage = realDownload;
     if (prisma) {
       await prisma.$executeRawUnsafe(`DROP SCHEMA "${schema}" CASCADE`);
       await prisma.$disconnect();

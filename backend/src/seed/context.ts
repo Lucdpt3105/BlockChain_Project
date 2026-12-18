@@ -7,7 +7,7 @@ import { prisma } from "../config/prisma";
 import { provider, getArtNFTContract, getArtMarketplaceContract } from "../config/blockchain";
 import { processArtworkImage } from "../common/utils/imageProcessor";
 import { uploadFileToIPFS, uploadJSONToIPFS } from "../config/pinata";
-import { artThemes, generateSeedImage, seedArtworkDetails } from "./artworkData";
+import { seedThemes as artThemes, artworkTheme, artworkSource, sourceDescription, sourceMetadata, avatarBio, downloadSeedImage, ensureSeedAvatar } from "./sourceImages";
 import { seedConfig, SeedConfig } from "./config";
 
 export type SeedContext = {
@@ -73,7 +73,13 @@ export async function prepareSeed(): Promise<SeedContext> {
   const addresses = accounts.slice(0, config.users).map(address => address.toLowerCase());
   const users: User[] = [];
   for (let i = 0; i < addresses.length; i++) {
-    users.push(await prisma.user.upsert({ where: { walletAddress: addresses[i] }, update: {}, create: { walletAddress: addresses[i], walletLinkedAt: new Date(), username: `Nghệ sĩ mẫu ${String(i + 1).padStart(2, "0")}` } }));
+    const user = await prisma.user.upsert({ where: { walletAddress: addresses[i] }, update: {}, create: { walletAddress: addresses[i], walletLinkedAt: new Date(), username: `Nghệ sĩ mẫu ${String(i + 1).padStart(2, "0")}`, bio: avatarBio(i) } });
+    // Only fill missing avatars on accounts carrying the original demo name.
+    if (user.username === `Nghệ sĩ mẫu ${String(i + 1).padStart(2, "0")}`) {
+      await ensureSeedAvatar(user, i);
+      if (!user.bio) await prisma.user.updateMany({ where: { id: user.id, bio: null }, data: { bio: avatarBio(i) } });
+    }
+    users.push(user);
   }
   const signers = await Promise.all(accounts.slice(0, config.users).map(address => provider.getSigner(address)));
   const categories: Category[] = [];
@@ -102,21 +108,26 @@ export async function prepareArtwork(context: SeedContext, index: number): Promi
   if (existing) return existing;
   const collection = context.collections[index % context.collections.length];
   const artist = context.users.find(user => user.id === collection.ownerId)!;
-  const category = context.categories[index % context.categories.length];
-  const { title, description, style } = seedArtworkDetails(index, context.run.id);
+  const category = context.categories.find(item => item.slug === artworkTheme(index).slug) || context.categories[0];
+  const source = artworkSource(index);
+  const { title } = source;
+  const description = sourceDescription(index);
   const tempDir = path.resolve(process.cwd(), "uploads", "temp");
   await fs.mkdir(tempDir, { recursive: true });
   const tempFile = path.join(tempDir, `seed-${context.run.id}-${index}.png`);
   try {
-    await generateSeedImage(index, context.run.id, tempFile);
+    await downloadSeedImage(source.imageUrl, tempFile);
     const processed = await processArtworkImage(tempFile, `seed-${context.run.id}-${index}.png`);
     const originalIpfsCid = await uploadFileToIPFS(tempFile, title);
+    const thumbnailUrl = await uploadFileToIPFS(processed.thumbnailPath, `${title} preview`);
     const metadata = {
       name: title, description, image: originalIpfsCid,
-      external_url: `${(process.env.PUBLIC_API_URL || "http://127.0.0.1:4002").replace(/\/$/, "")}${processed.thumbnailUrl}`,
+      external_url: thumbnailUrl,
+      ...sourceMetadata(index),
       attributes: [
         { trait_type: "Category", value: category.name },
-        { trait_type: "Style", value: style },
+        { trait_type: "Medium", value: source.medium },
+        { trait_type: "Original Artist", value: source.artist },
         { trait_type: "Collection", value: collection.name },
         { trait_type: "Artist", value: artist.walletAddress },
         { trait_type: "Seed Run", value: context.run.id },
@@ -127,7 +138,7 @@ export async function prepareArtwork(context: SeedContext, index: number): Promi
     return await prisma.artwork.create({ data: {
       seedRunId: context.run.id, seedIndex: index, categoryId: category.id, collectionId: collection.id,
       title, description, price: ethers.formatEther(priceFor(context.run.id, index)),
-      thumbnailUrl: processed.thumbnailUrl, originalIpfsCid, metadataIpfsCid,
+      thumbnailUrl, originalIpfsCid, metadataIpfsCid,
       artistId: artist.id, ownerId: artist.id, status: "PENDING",
     } });
   } finally { await fs.unlink(tempFile).catch(() => undefined); }

@@ -250,6 +250,8 @@ export class ArtworksController {
           owner: {
             select: { id: true, walletAddress: true, username: true, avatarUrl: true },
           },
+          category: { select: { id: true, slug: true, name: true } },
+          _count: { select: { likes: true, comments: true } },
         },
       });
 

@@ -1,0 +1,78 @@
+import { promises as fs } from "fs";
+import os from "os";
+import path from "path";
+import sharp from "sharp";
+import sources from "./sources.json";
+import { prisma } from "../config/prisma";
+import { uploadFileToIPFS } from "../config/pinata";
+
+export const artworkSources = sources.artworks;
+export const avatarSources = sources.avatars;
+export const seedThemes = [
+  { slug: "thien-nhien", name: "Thiên nhiên", description: "Tranh phong cảnh và thiên nhiên." },
+  { slug: "tinh-vat", name: "Tĩnh vật", description: "Tranh tĩnh vật và đồ vật." },
+  { slug: "chan-dung", name: "Chân dung", description: "Hội họa chân dung." },
+  { slug: "kien-truc", name: "Kiến trúc", description: "Tranh kiến trúc và đô thị." },
+  { slug: "hoa-la", name: "Hoa lá", description: "Tranh hoa và thực vật." },
+  { slug: "hoi-hoa", name: "Hội họa", description: "Tác phẩm hội họa từ bộ sưu tập bảo tàng." },
+];
+
+export function artworkTheme(index: number) {
+  const themes: Record<string, number> = { landscape: 0, "still life": 1, portrait: 2, city: 3, flowers: 4, painting: 5 };
+  return seedThemes[themes[artworkSource(index).theme] ?? 5];
+}
+
+export function artworkSource(index: number) {
+  const source = artworkSources[index];
+  if (!source) throw new Error(`Only ${artworkSources.length} distinct sourced paintings are available.`);
+  return source;
+}
+
+export function sourceDescription(index: number) {
+  const source = artworkSource(index);
+  return `${source.title} — ${source.artist}, ${source.date}. ${source.medium}.\nBản trưng bày demo từ ${source.institution}; ${source.license}.\nNguồn: ${source.sourceUrl}\nTài khoản đăng là hồ sơ demo, không phải tác giả gốc.`;
+}
+
+export function sourceMetadata(index: number) {
+  const source = artworkSource(index);
+  return { creator: source.artist, date: source.date, source: source.sourceUrl, license: source.license, institution: source.institution };
+}
+
+export function avatarBio(index: number) {
+  const source = avatarSources[index % avatarSources.length];
+  return `Hồ sơ demo ArtMarket. Ảnh chân dung minh họa: ${source.person} (không phải tài khoản thật của nghệ sĩ). Ảnh: ${source.photographer}; ${source.license}. Nguồn: ${source.sourceUrl}`;
+}
+
+// Fetch only URLs pinned in the checked-in public-domain manifest. No random images.
+export async function downloadSeedImage(url: string, destination: string, avatar = false) {
+  if (![...artworkSources, ...avatarSources].some(source => source.imageUrl === url)) throw new Error("Image URL is not in the seed source manifest.");
+  const response = await fetch(url, {
+    headers: { "User-Agent": "ArtMarketDemo/1.0 (public-domain educational seed)" },
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!response.ok || !response.body) throw new Error(`Cannot download seed image (${response.status}): ${url}. Retry the seed later.`);
+  const chunks: Buffer[] = [];
+  let bytes = 0;
+  for await (const chunk of response.body) {
+    bytes += chunk.length;
+    if (bytes > 12 * 1024 * 1024) {
+      throw new Error(`Seed image exceeds 12 MiB: ${url}`);
+    }
+    chunks.push(Buffer.from(chunk));
+  }
+  const image = sharp(Buffer.concat(chunks), { limitInputPixels: 40_000_000 }).rotate();
+  await (avatar ? image.resize(320, 320, { fit: "cover", position: "attention" }) : image.resize(1600, 1600, { fit: "inside", withoutEnlargement: true }))
+    .png().toFile(destination);
+}
+
+export async function ensureSeedAvatar(user: { id: string; avatarUrl: string | null }, index: number) {
+  if (user.avatarUrl) return;
+  const source = avatarSources[index % avatarSources.length];
+  const temp = await fs.mkdtemp(path.join(os.tmpdir(), "artmarket-avatar-"));
+  try {
+    const file = path.join(temp, "portrait.png");
+    await downloadSeedImage(source.imageUrl, file, true);
+    const avatarUrl = await uploadFileToIPFS(file, `Demo portrait: ${source.person}`);
+    await prisma.user.updateMany({ where: { id: user.id, avatarUrl: null }, data: { avatarUrl } });
+  } finally { await fs.rm(temp, { recursive: true, force: true }); }
+}

@@ -17,6 +17,8 @@
     "seed:local": "node scripts/seed-local.cjs",
     "seed:exhibition": "node dist/seed/exhibition.js",
     "test:seed:exhibition": "npm run build && node --test scripts/test-exhibition-seed.cjs",
+    "test:social": "npm run build && node --test scripts/test-social.cjs",
+    "test:cloudinary": "npm run build && node --test scripts/test-cloudinary-avatar.cjs",
     "seed:status": "node scripts/seed-status.cjs --local --verify-chain",
     "fingerprint:backfill": "tsx scripts/backfill-fingerprints.ts",
     "test:verification": "npm run build && node --test scripts/test-verification.cjs"
