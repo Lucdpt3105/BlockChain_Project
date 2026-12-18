@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../utils/api";
 
-export default function AvatarPicker({ value, onChange }) {
+export default function AvatarPicker({ value, onChange, onPreview }) {
   const { getAccessToken, setUser } = useAuth();
   const [images, setImages] = useState(null);
   const [cursor, setCursor] = useState(null);
@@ -24,7 +24,9 @@ export default function AvatarPicker({ value, onChange }) {
 
   async function upload(file) {
     if (!file) return;
-    if (!file.type.startsWith("image/") || file.size > 4 * 1024 * 1024) { setError("Chọn ảnh JPG, PNG, WebP hoặc AVIF dưới 4 MB."); return; }
+    if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type) || file.size > 4 * 1024 * 1024) { setError("Chọn ảnh JPG, PNG, WebP hoặc AVIF dưới 4 MB."); return; }
+    const preview = onPreview ? URL.createObjectURL(file) : null;
+    if (preview) onPreview(preview);
     setBusy(true); setError("");
     try {
       const token = await getAccessToken();
@@ -35,7 +37,10 @@ export default function AvatarPicker({ value, onChange }) {
       onChange(data.user.avatarUrl);
       setImages(null);
     } catch (cause) { setError(cause.message); }
-    finally { setBusy(false); }
+    finally {
+      if (preview) { onPreview(null); URL.revokeObjectURL(preview); }
+      setBusy(false);
+    }
   }
 
   return <div className="avatar-picker">

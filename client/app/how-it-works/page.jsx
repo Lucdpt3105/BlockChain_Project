@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { absoluteUrl } from "../lib/seo";
+import { Navbar } from "../../src/components/Navbar";
 
 export const metadata = { title: "Cách KRYPT hoạt động", ...(absoluteUrl("/how-it-works") ? { alternates: { canonical: absoluteUrl("/how-it-works") } } : {}) };
 
 export default function HowItWorksPage() {
-  return (
+  return <div className="guide-shell">
+    <Navbar />
     <main className="content-width editorial-page">
       <p className="section-index">HƯỚNG DẪN</p>
       <h1>Cách ArtMarket hoạt động</h1>
@@ -15,5 +17,5 @@ export default function HowItWorksPage() {
       </div>
       <Link className="button primary" href="/create">Bắt đầu tạo tác phẩm</Link>
     </main>
-  );
+  </div>;
 }

@@ -1,5 +1,8 @@
 /* Interior design language derived from the existing KRYPT home palette and type. */
 .editorial-page, .profile-page, .studio-page, .market-page, .nft-detail-page { --krypt-ink: #f4f3f8; --krypt-muted: #b3b3c7; --krypt-accent: #a5b6ff; --krypt-rule: #ffffff20; }
+.guide-shell { min-height: 100vh; background: #0f0e13; }
+.guide-shell .site-header { min-height: 94px; }
+@media (max-width: 580px) { .guide-shell .site-header { flex-wrap: wrap; gap: 6px 16px; padding: 12px 0; } .guide-shell .site-header nav { order: 3; width: 100%; margin: 0; justify-content: space-between; gap: 14px; overflow-x: auto; white-space: nowrap; } .guide-shell .site-header nav a { font-size: 12px; } }
 .editorial-page { position: relative; isolation: isolate; padding-top: clamp(52px, 7vw, 100px); background: radial-gradient(ellipse at 95% 0%, #3a345141, transparent 38%); }
 .editorial-page > h1 { max-width: 860px; font-size: clamp(44px, 5.5vw, 76px); line-height: 1.08; letter-spacing: -.055em; }
 .editorial-page .page-intro { max-width: 650px; margin-top: 24px; }
@@ -29,6 +32,19 @@
 .profile-card { border: 0; border-bottom: 1px solid var(--krypt-rule); border-radius: 0; padding: 28px 0 42px; }
 .profile-card h2 { font-size: 27px; letter-spacing: -.035em; }
 .avatar-picker { margin: 6px 0 18px; }
+.profile-personal-layout { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(280px, .85fr); align-items: start; gap: clamp(42px, 7vw, 100px); }
+.profile-personal-layout .profile-edit-fields { max-width: none; }
+.profile-form-intro { max-width: 440px; color: #b6b6c9; line-height: 1.65; margin: 0 0 12px; }
+.profile-portrait { position: sticky; top: 36px; min-width: 0; padding: 10px 0 26px; text-align: center; }
+.profile-portrait .section-index { display: block; text-align: left; }
+.profile-portrait-frame { width: min(100%, 330px); aspect-ratio: 1; margin: 28px auto 25px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: radial-gradient(circle at 32% 24%, #6878ad, #292c4b 54%, #171923 90%); box-shadow: 0 0 0 1px #ffffff24, 0 26px 90px #35467b35; }
+.profile-portrait-frame img { width: 100%; height: 100%; object-fit: cover; }
+.profile-portrait-frame > span { font-size: clamp(70px, 9vw, 125px); font-weight: 500; color: #ebedff; letter-spacing: -.07em; }
+.profile-portrait-caption { border-top: 1px solid var(--krypt-rule); padding-top: 20px; text-align: left; }
+.profile-portrait-caption > span { color: #a5b6ff; font-size: 12px; }
+.profile-portrait-caption strong { display: block; margin-top: 6px; font-size: clamp(20px, 2.5vw, 28px); font-weight: 500; }
+.profile-portrait-caption p { color: #b3b3c7; font-size: 13px; line-height: 1.6; margin-top: 8px; }
+.profile-personal-layout .avatar-picker-preview { display: none; }
 .account-avatar img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
 .dashboard-layout > .site-header { min-height: 94px; }
 .dashboard-layout .dashboard-nav { border-top: 1px solid #ffffff20; border-bottom: 1px solid #ffffff20; padding: 15px 0; }
@@ -83,4 +99,5 @@
 .artwork-comments p { margin: 10px 0; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 .artwork-comments button { border: 0; background: none; color: var(--krypt-accent); font-size: 12px; padding: 0; }
 @media (max-width: 700px) { .guide-steps article { grid-template-columns: 50px 1fr; gap: 10px; } .guide-steps article p { grid-column: 2; } .artwork-social { display: block; } .artwork-social-actions { margin: 20px 0; } .artwork-comment-form { margin-bottom: 24px; } .profile-banner { flex-wrap: wrap; } .profile-banner .button { margin-left: 0; } .profile-stats > div { padding: 14px 10px; } .profile-stats strong { font-size: 22px; } }
+@media (max-width: 760px) { .profile-personal-layout { grid-template-columns: 1fr; gap: 28px; } .profile-portrait { position: static; grid-row: 1; max-width: 420px; width: 100%; margin: auto; } .profile-portrait-frame { width: min(66vw, 260px); margin: 18px auto; } }
 @media (prefers-reduced-motion: reduce) { .nft-detail-page .artwork-ambient { display: none; } }
