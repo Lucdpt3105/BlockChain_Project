@@ -44,7 +44,7 @@ Chỉ dùng **một Machine** với volume này. Volume không tự đồng bộ
 | `JWT_SECRET` | Chuỗi ngẫu nhiên ít nhất 32 ký tự |
 | `CLIENT_URL` | `https://YOUR-CLIENT.vercel.app`, không có slash cuối |
 | `PUBLIC_API_URL` | `https://YOUR-APP.fly.dev` |
-| `RPC_URL` | Alchemy Ethereum Sepolia RPC |
+| `RPC_URL` | Ethereum Sepolia RPC có hỗ trợ `eth_getLogs` trong khoảng ít nhất 2.000 block mỗi request; kiểm tra giới hạn của gói đang sử dụng |
 | `NFT_CONTRACT_ADDRESS` | `0xf2B84ebb8F5764fB1eB7Dbc52B83354b8437780E` |
 | `MARKETPLACE_CONTRACT_ADDRESS` | `0x9E825Bf1BaeB55Bc4de15e3ee9B2B8a1d6F39458` |
 | `DEPLOYMENT_BLOCK` | `12337461` |

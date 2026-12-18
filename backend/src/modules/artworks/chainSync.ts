@@ -2,10 +2,13 @@ import { ethers } from "ethers";
 import { prisma } from "../../config/prisma";
 import { provider, getArtNFTContract, getArtMarketplaceContract } from "../../config/blockchain";
 
-export async function verifiedReceipt(hash: string, contract: string) {
+export async function verifiedReceipt(hash: string, contract: string | string[]) {
   if (!/^0x[0-9a-f]{64}$/i.test(hash || "")) throw new Error("Mã giao dịch không hợp lệ.");
   const receipt = await provider.getTransactionReceipt(hash);
-  if (!receipt || receipt.status !== 1 || receipt.to?.toLowerCase() !== contract.toLowerCase()) throw new Error("Giao dịch chưa thành công hoặc sai contract.");
+  const addresses = (Array.isArray(contract) ? contract : [contract]).map(address => address.toLowerCase());
+  // Wallets can route calls through another contract. Trust the log emitter,
+  // then let the caller validate the specific event, wallet, token and metadata.
+  if (!receipt || receipt.status !== 1 || !receipt.logs.some(log => addresses.includes(log.address.toLowerCase()))) throw new Error("Giao dịch chưa thành công hoặc sai contract.");
   return receipt;
 }
 export function parsedEvents(receipt: ethers.TransactionReceipt, contract: ethers.Contract) {

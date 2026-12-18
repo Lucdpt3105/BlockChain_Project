@@ -208,13 +208,10 @@ export class ArtworksController {
       if (!artwork?.tokenId) throw new Error("Tác phẩm chưa được mint.");
       const market = getArtMarketplaceContract();
       const nft = getArtNFTContract();
-      const submitted = await provider.getTransactionReceipt(req.body.txHash);
-      const isTransfer = submitted?.to?.toLowerCase() === String(nft.target).toLowerCase();
-      const receipt = await verifiedReceipt(req.body.txHash, String(isTransfer ? nft.target : market.target));
+      const receipt = await verifiedReceipt(req.body.txHash, [String(nft.target), String(market.target)]);
       if (receipt.from.toLowerCase() !== req.user?.walletAddress) throw new Error("Giao dịch không thuộc ví đang đăng nhập.");
-      const match = isTransfer
-        ? parsedEvents(receipt, nft).some(event => event.name === "Transfer" && Number(event.args.tokenId) === artwork.tokenId && event.args.from.toLowerCase() === req.user!.walletAddress)
-        : parsedEvents(receipt, market).some(event => ["ItemListed", "ItemSold", "ItemCanceled", "ListingPriceUpdated"].includes(event.name) && event.args.nftAddress.toLowerCase() === String(nft.target).toLowerCase() && Number(event.args.tokenId) === artwork.tokenId);
+      const match = parsedEvents(receipt, nft).some(event => event.name === "Transfer" && Number(event.args.tokenId) === artwork.tokenId && event.args.from.toLowerCase() === req.user!.walletAddress)
+        || parsedEvents(receipt, market).some(event => ["ItemListed", "ItemSold", "ItemCanceled", "ListingPriceUpdated"].includes(event.name) && event.args.nftAddress.toLowerCase() === String(nft.target).toLowerCase() && Number(event.args.tokenId) === artwork.tokenId);
       if (!match) throw new Error("Giao dịch không khớp tác phẩm.");
       res.json({ success: true, artwork: await reconcileArtwork(artwork.id) });
     } catch (error: any) { res.status(400).json({ error: error.message }); }
