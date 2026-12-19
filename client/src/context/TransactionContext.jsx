@@ -280,7 +280,6 @@ export const TransactionsProvider = ({ children }) => {
     return result;
   }, [getAccessToken, setUser]);
   useEffect(() => {
-    refreshArtworks();
     const stopDiscovery = discoverMetaMask();
     const injected = getMetaMaskProvider();
     if (!injected) return stopDiscovery;

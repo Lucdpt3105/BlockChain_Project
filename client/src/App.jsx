@@ -1,20 +1,22 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+import { FiMessageCircle } from "react-icons/fi";
 import { useRouter } from "next/navigation";
 import { useAuth } from "./context/AuthContext";
-import {
-  CollectionSection,
-  AssistantChat,
-  CreateArtworkPanel,
-  FeedbackBanner,
-  Footer,
-  Hero,
-  Navbar,
-} from "./components";
+import { CollectionSection } from "./components/CollectionSection";
+import { FeedbackBanner } from "./components/FeedbackBanner";
+import { Footer } from "./components/Footer";
+import { Hero } from "./components/Hero";
+import { Navbar } from "./components/Navbar";
 import { useMarketplace, useWalletBalance } from "./hooks";
 
+const AssistantChat = dynamic(() => import("./components/AssistantChat").then(module => module.AssistantChat), { loading: () => <aside className="assistant-widget" role="status">Đang mở trợ lý…</aside> });
+const CreateArtworkPanel = dynamic(() => import("./components/CreateArtworkPanel").then(module => module.CreateArtworkPanel), { loading: () => <p role="status">Đang mở biểu mẫu…</p> });
+
 const App = () => {
+  const [chatLoaded, setChatLoaded] = useState(false);
   const router = useRouter();
   const { user } = useAuth();
   const {
@@ -37,6 +39,8 @@ const App = () => {
     retrySync,
     switchToLocalNetwork,
   } = useMarketplace();
+
+  useEffect(() => { refreshArtworks(); }, [refreshArtworks]);
 
   const { balance } = useWalletBalance(currentAccount, chainId, artworks);
   const [showCreate, setShowCreate] = useState(false);
@@ -145,7 +149,7 @@ const App = () => {
       </div>
 
       <Footer />
-      <AssistantChat />
+      {chatLoaded ? <AssistantChat initialOpen /> : <aside className="assistant-widget"><button type="button" className="assistant-launcher" aria-label="Mở trợ lý" onClick={() => setChatLoaded(true)}><FiMessageCircle /><span>Hỏi trợ lý</span></button></aside>}
     </div>
   );
 };

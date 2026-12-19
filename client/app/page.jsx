@@ -1,7 +1,6 @@
 import Marketplace from "../src/App";
 import { absoluteUrl, jsonLd } from "./lib/seo";
 
-export const dynamic = "force-dynamic";
 export const metadata = { title: { absolute: "KRYPT — Nghệ thuật số trên blockchain" }, description: "Khám phá và sưu tầm tác phẩm NFT trên KRYPT.", ...(absoluteUrl("/") ? { alternates: { canonical: absoluteUrl("/") } } : {}) };
 
 export default async function HomePage() {

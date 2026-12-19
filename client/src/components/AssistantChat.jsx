@@ -4,8 +4,8 @@ import Image from "next/image";
 import logo from "../assets/logo.png";
 import { api } from "../utils/api";
 
-const AssistantChat = () => {
-  const [isOpen, setIsOpen] = useState(false);
+const AssistantChat = ({ initialOpen = false }) => {
+  const [isOpen, setIsOpen] = useState(initialOpen);
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([]);
   const [isSending, setIsSending] = useState(false);

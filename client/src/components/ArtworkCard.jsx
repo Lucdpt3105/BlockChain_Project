@@ -1,8 +1,7 @@
 import React, { useState } from "react";
-import Image from "next/image";
+import ResilientImage from "./ResilientImage";
 import Link from "next/link";
 import { FiArrowUpRight, FiExternalLink } from "react-icons/fi";
-import { assetUrl } from "../utils/api";
 import { shortenAddress } from "../utils/shortenAddress";
 
 const metadataLink = (uri) => {
@@ -29,7 +28,7 @@ export const ArtworkCard = ({
   return (
     <article className="artwork-card">
       <div className="artwork-placeholder">
-        <Image src={assetUrl(artwork.thumbnailUrl)} alt={artwork.title} fill sizes="(max-width: 640px) 100vw, (max-width: 900px) 50vw, 33vw" />
+        <ResilientImage sources={[artwork.thumbnailUrl]} alt={artwork.title} sizes="(max-width: 640px) 100vw, (max-width: 900px) 50vw, 33vw" />
         <span className="token-number">{artwork.tokenId ? `#${artwork.tokenId}` : "Trưng bày"}</span>
       </div>
 

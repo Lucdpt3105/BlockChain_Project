@@ -237,9 +237,25 @@ export class ArtworksController {
         };
       }
 
+      // Legacy consumers retain the full response; Gallery opts into pagination.
+      const paginated = req.query.page !== undefined;
+      const page = Math.max(1, Math.min(100000, Math.floor(Number(req.query.page) || 1)));
+      const limit = Math.max(1, Math.min(48, Math.floor(Number(req.query.limit) || 12)));
+      const categories = paginated ? await prisma.category.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }) : undefined;
+      if (paginated) {
+        if (typeof req.query.category === "string" && req.query.category !== "all") whereClause.categoryId = req.query.category;
+        if (req.query.kind === "showcase") whereClause.tokenId = null;
+        if (req.query.kind === "nft") whereClause.tokenId = { not: null };
+        if (typeof req.query.search === "string" && req.query.search.trim()) {
+          const contains = req.query.search.trim().slice(0, 200);
+          whereClause.AND = [{ OR: [{ title: { contains, mode: "insensitive" } }, { artist: { username: { contains, mode: "insensitive" } } }, { category: { name: { contains, mode: "insensitive" } } }] }];
+        }
+      }
+      const total = paginated ? await prisma.artwork.count({ where: whereClause }) : undefined;
       const artworks = await prisma.artwork.findMany({
         where: whereClause,
-        orderBy: { createdAt: "desc" },
+        ...(paginated ? { skip: (page - 1) * limit, take: limit } : {}),
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         include: {
           artist: {
             select: { id: true, walletAddress: true, username: true, avatarUrl: true },
@@ -252,7 +268,7 @@ export class ArtworksController {
         },
       });
 
-      res.status(200).json({ success: true, count: artworks.length, artworks });
+      res.status(200).json({ success: true, count: artworks.length, artworks, ...(paginated ? { total, page, pages: Math.max(1, Math.ceil(total! / limit)), categories } : {}) });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

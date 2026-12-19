@@ -58,11 +58,11 @@ export default function ArtworkSocial({ artworkId }) {
     finally { setBusy(false); }
   }
 
-  return <section className="artwork-social" aria-label="Tương tác tác phẩm">
+  return <section id="comments" className="artwork-social" aria-label="Tương tác tác phẩm">
     <div className="artwork-social-heading"><span className="section-index">CỘNG ĐỒNG</span><h2>Cuộc trò chuyện quanh tác phẩm</h2></div>
     <div className="artwork-social-actions">
       <button type="button" className={liked ? "is-active" : ""} disabled={!user || busy || !data} onClick={toggleLike} aria-pressed={liked}><FiHeart /> {data?.likes ?? 0} lượt thích</button>
-      <span><FiMessageCircle /> {data?.comments ?? 0} bình luận</span>
+      <button type="button" onClick={() => { document.getElementById("artwork-comment")?.focus(); document.getElementById("comments")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}><FiMessageCircle /> {data?.comments ?? 0} bình luận</button>
       {!user && <Link href={`/login?next=${encodeURIComponent(`/artworks/${artworkId}`)}`}>Đăng nhập để tương tác</Link>}
     </div>
     {user && <form className="artwork-comment-form" onSubmit={submit}><label htmlFor="artwork-comment">Chia sẻ cảm nhận</label><textarea id="artwork-comment" value={body} onChange={event => setBody(event.target.value)} maxLength={1000} rows={3} placeholder="Bạn nghĩ gì về tác phẩm này?" /><button className="button primary" type="submit" disabled={busy || !body.trim()}>Đăng bình luận</button></form>}

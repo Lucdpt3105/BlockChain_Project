@@ -1,16 +1,12 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import ResilientImage from "./ResilientImage";
 import { FiArrowUpRight } from "react-icons/fi";
-import { assetUrl } from "../utils/api";
 import { formatEthPrice } from "../utils/formatEthPrice";
 
 function ArtworkImage({ src, alt }) {
-  const [failed, setFailed] = useState(false);
-  const url = assetUrl(src);
-  return <div className="market-card-image">{url && !failed ? <Image src={url} alt={alt} fill unoptimized sizes="(max-width: 640px) 50vw, (max-width: 1000px) 33vw, 25vw" onError={() => setFailed(true)} /> : <span className="market-image-fallback">KRYPT</span>}</div>;
+  return <div className="market-card-image"><ResilientImage retry={false} sources={[src]} alt={alt} sizes="(max-width: 640px) 50vw, (max-width: 1000px) 33vw, 25vw" /></div>;
 }
 
 const creatorName = creator => creator?.username || (creator?.walletAddress ? `${creator.walletAddress.slice(0, 6)}…${creator.walletAddress.slice(-4)}` : "Nghệ sĩ KRYPT");

@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { Router, Response } from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
@@ -60,6 +61,29 @@ router.put("/artists/:id/follow", authMiddleware as any, writeLimit, handled(asy
 router.delete("/artists/:id/follow", authMiddleware as any, writeLimit, handled(async (req, res) => {
   await prisma.artistFollow.deleteMany({ where: { followerId: req.user!.userId, artistId: req.params.id } });
   res.json({ success: true, following: false, followers: await prisma.artistFollow.count({ where: { artistId: req.params.id } }) });
+}));
+
+router.get("/me/likes", authMiddleware as any, handled(async (req, res) => {
+  const parsed = z.object({ page: z.coerce.number().int().min(1).max(100000).default(1), search: z.string().trim().max(200).default("") }).safeParse(req.query);
+  if (!parsed.success) { res.status(400).json({ error: "Bộ lọc không hợp lệ." }); return; }
+  const { page, search } = parsed.data;
+  const limit = 12;
+  const artwork: Prisma.ArtworkWhereInput = {
+    archivedAt: null, OR: [{ tokenId: { not: null } }, { status: "DRAFT", tokenId: null }],
+    ...(search ? { AND: [{ OR: [{ title: { contains: search, mode: "insensitive" } }, { artist: { username: { contains: search, mode: "insensitive" } } }] }] } : {}),
+  };
+  const where: Prisma.ArtworkLikeWhereInput = { userId: req.user!.userId, artwork };
+  const [total, likes] = await Promise.all([
+    prisma.artworkLike.count({ where }),
+    prisma.artworkLike.findMany({ where, skip: (page - 1) * limit, take: limit, orderBy: [{ createdAt: "desc" }, { artworkId: "asc" }], select: {
+      artwork: { select: { id: true, title: true, thumbnailUrl: true, status: true, tokenId: true, price: true,
+        artist: { select: { id: true, username: true, walletAddress: true } },
+        category: { select: { name: true } }, collection: { select: { name: true } },
+      } },
+    } }),
+  ]);
+  res.set("Cache-Control", "private, no-store");
+  res.json({ success: true, artworks: likes.map(item => item.artwork), total, page, pages: Math.max(1, Math.ceil(total / limit)) });
 }));
 
 router.get("/me", authMiddleware as any, handled(async (req, res) => {

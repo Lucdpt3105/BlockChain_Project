@@ -1,7 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
 import logo from "../assets/logo.png";
-import { SiEthereum } from "react-icons/si";
 
 export default function AuthShell({ variant = "login", children }) {
   const register = variant === "register";
@@ -12,17 +11,7 @@ export default function AuthShell({ variant = "login", children }) {
     </header>
     <main className="auth-main">
       <aside className="auth-art-panel" aria-hidden="true">
-        <div className={`auth-artwork ${register ? "is-register" : "is-login"}`}>
-          <div className="auth-orbit orbit-one" /><div className="auth-orbit orbit-two" />
-          {register && <><div className="auth-card auth-card-back" /><div className="auth-card auth-card-mid" /></>}
-          <div className="auth-card auth-card-front"><span className="auth-card-icon"><SiEthereum /></span><span className="auth-card-note">KRYPT / 001<br />NGHỆ THUẬT SỐ</span></div>
-        </div>
-        <div className="auth-art-copy">
-          <span>{register ? "02 / BẮT ĐẦU HÀNH TRÌNH" : "01 / KHÔNG GIAN NGHỆ THUẬT SỐ"}</span>
-          <h2>{register ? "Sáng tạo. Sở hữu. Khác biệt." : "Nghệ thuật không giới hạn."}</h2>
-          <p>{register ? "Bắt đầu xây dựng bộ sưu tập nghệ thuật kỹ thuật số của riêng bạn." : "Khám phá một thế giới nơi sáng tạo và quyền sở hữu được kết nối bởi Blockchain."}</p>
-          <small>ART · OWNERSHIP · BLOCKCHAIN</small>
-        </div>
+        <Image className="auth-background" src="/loginregister.jpg" alt="" fill priority sizes="(max-width: 760px) 0px, 50vw" />
       </aside>
       <section className="auth-form-panel">{children}</section>
     </main>

@@ -6,6 +6,7 @@ const ipfsOrigin = new URL(process.env.NEXT_PUBLIC_IPFS_GATEWAY || "https://gate
 const nextConfig = {
   turbopack: { root: process.cwd() },
   images: {
+    minimumCacheTTL: 86400,
     remotePatterns: [{ protocol: "https", hostname: "ipfs.io" }, { protocol: ipfsOrigin.protocol.slice(0, -1), hostname: ipfsOrigin.hostname, port: ipfsOrigin.port, pathname: `${ipfsOrigin.pathname.replace(/\/+$/, "")}/**` }, ...(publicApiOrigin ? [{ protocol: publicApiOrigin.protocol.slice(0, -1), hostname: publicApiOrigin.hostname, port: publicApiOrigin.port }] : [])],
   },
   async rewrites() {

@@ -4,7 +4,7 @@ import path from "path";
 import sharp from "sharp";
 import sources from "./sources.json";
 import { prisma } from "../config/prisma";
-import { uploadFileToIPFS } from "../config/pinata";
+import { uploadAvatar } from "../config/cloudinary";
 
 export const artworkSources = sources.artworks;
 export const avatarSources = sources.avatars;
@@ -93,13 +93,39 @@ export async function downloadSeedImage(url: string, destination: string, avatar
 }
 
 export async function ensureSeedAvatar(user: { id: string; avatarUrl: string | null }, index: number) {
-  if (user.avatarUrl) return;
+  if (user.avatarUrl?.startsWith("https://res.cloudinary.com/")) return;
+  // Only migrate seeded IPFS portraits. Preserve any URL a user or admin set manually.
+  if (user.avatarUrl && !user.avatarUrl.startsWith("ipfs://")) return;
   const source = avatarSources[index % avatarSources.length];
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), "artmarket-avatar-"));
   try {
     const file = path.join(temp, "portrait.png");
     await downloadSeedImage(source.imageUrl, file, true);
-    const avatarUrl = await uploadFileToIPFS(file, `Demo portrait: ${source.person}`);
-    await prisma.user.updateMany({ where: { id: user.id, avatarUrl: null }, data: { avatarUrl } });
+    const avatarUrl = await uploadAvatar(user.id, await fs.readFile(file));
+    await prisma.user.updateMany({ where: { id: user.id, avatarUrl: user.avatarUrl }, data: { avatarUrl } });
   } finally { await fs.rm(temp, { recursive: true, force: true }); }
+}
+
+/** Move only accounts marked and named by the demo seeds. */
+export async function migrateDemoAvatarsToCloudinary() {
+  const users = await prisma.user.findMany({
+    where: { OR: [
+      { username: { startsWith: "ArtMarket Demo " }, bio: { startsWith: "Hồ sơ demo ArtMarket." } },
+      { username: { startsWith: "ArtMarket Demo " }, bio: "Hồ sơ mẫu cho bộ sưu tập trưng bày ArtMarket." },
+      { username: { startsWith: "Nghệ sĩ mẫu " }, bio: { startsWith: "Hồ sơ demo ArtMarket." } },
+      { username: { startsWith: "Nghệ sĩ mẫu " }, bio: "Hồ sơ mẫu cho bộ sưu tập trưng bày ArtMarket." },
+    ] },
+    select: { id: true, username: true, avatarUrl: true }, orderBy: { username: "asc" },
+  });
+  let migrated = 0, skipped = 0;
+  for (const user of users) {
+    const match = (user.username || "").match(/^(?:ArtMarket Demo |Nghệ sĩ mẫu )(\d+)$/);
+    if (!match) { skipped++; continue; }
+    const index = Number(match[1]) - 1;
+    if (user.avatarUrl?.startsWith("https://res.cloudinary.com/")) { skipped++; continue; }
+    if (user.avatarUrl && !user.avatarUrl.startsWith("ipfs://")) { skipped++; continue; }
+    await ensureSeedAvatar(user, index);
+    migrated++;
+  }
+  return { found: users.length, migrated, skipped };
 }

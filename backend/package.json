@@ -16,6 +16,7 @@
     "prisma:migrate": "prisma migrate dev",
     "seed:local": "node scripts/seed-local.cjs",
     "seed:exhibition": "node dist/seed/exhibition.js",
+    "migrate:demo-avatars": "node dist/seed/migrateDemoAvatars.js",
     "test:seed:exhibition": "npm run build && node --test scripts/test-exhibition-seed.cjs",
     "test:social": "npm run build && node --test scripts/test-social.cjs",
     "test:cloudinary": "npm run build && node --test scripts/test-cloudinary-avatar.cjs",
