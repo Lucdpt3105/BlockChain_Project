@@ -2,14 +2,26 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useEffect, useRef } from "react";
-import { usePathname, useRouter } from "next/navigation";
-import { BookOpen, ChevronDown, Compass, Frame, Layers, Plus, User } from "lucide-react";
+import { Suspense, useEffect, useRef } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { ChevronDown, Compass, Frame, Layers, Plus, User } from "lucide-react";
 import logo from "../assets/logo.png";
 import { useAuth } from "../context/AuthContext";
 import { shortenAddress } from "../utils/shortenAddress";
 import { useMarketplace, useWalletBalance } from "../hooks";
 import { assetUrl } from "../utils/api";
+import { primaryNavSection } from "../utils/navigation";
+import GuideMenu from "./GuideMenu";
+
+function NavigationLinks({ user, active }) {
+  const links = [["explore", "/collections", "Khám phá", Compass], ["mine", user ? "/dashboard/collection" : "/login?next=%2Fdashboard%2Fcollection", "Của tôi", User], ["collections", "/collections?tab=collections", "Bộ sưu tập", Layers], ["gallery", "/gallery", "Trưng bày", Frame]];
+  return links.map(([id, href, label, Icon]) => <Link key={id} href={href} aria-label={label} title={label} aria-current={active === id ? "page" : undefined}><Icon size={18} aria-hidden="true" /><span className="nav-label">{label}</span></Link>);
+}
+
+function QueryNavigation({ user, pathname }) {
+  const params = useSearchParams();
+  return <NavigationLinks user={user} active={primaryNavSection(pathname, params.get("tab"))} />;
+}
 
 export const Navbar = () => {
   const router = useRouter();
@@ -17,16 +29,15 @@ export const Navbar = () => {
   const accountMenu = useRef(null);
   useEffect(() => { if (accountMenu.current) accountMenu.current.open = false; }, [pathname]);
   const { currentAccount, chainId, isCorrectNetwork, artworks } = useMarketplace();
-  const { balance } = useWalletBalance(currentAccount, chainId, artworks);
+  const { balance, refreshBalance } = useWalletBalance(currentAccount, chainId, artworks);
   const { user, status, signOut } = useAuth();
   const walletMatches = user?.walletAddress && currentAccount?.toLowerCase() === user.walletAddress.toLowerCase();
-
-  const links = [["/collections", "Khám phá", Compass], [user ? "/dashboard/collection" : "/login?next=%2Fdashboard%2Fcollection", "Của tôi", User], ["/collections?tab=collections", "Bộ sưu tập", Layers], ["/gallery", "Trưng bày", Frame], ["/how-it-works", "Hướng dẫn", BookOpen]];
 
   return <header className="site-header"><div className="header-inner content-width">
     <Link href="/" className="brand" aria-label="KRYPT — Trang chủ"><Image src={logo} alt="KRYPT" className="brand-logo" priority /></Link>
     <nav aria-label="Điều hướng chính">
-      {links.map(([href, label, Icon]) => <Link key={label} href={href} aria-label={label} title={label} aria-current={!href.includes("?") && pathname === href ? "page" : undefined}><Icon size={18} aria-hidden="true" /><span className="nav-label">{label}</span></Link>)}
+      <Suspense fallback={<NavigationLinks user={user} active={pathname === "/collections" ? null : primaryNavSection(pathname)} />}><QueryNavigation user={user} pathname={pathname} /></Suspense>
+      <GuideMenu onBalanceChange={refreshBalance} />
     </nav>
     <div className="account-bar">
       <Link className="header-create" href="/create" aria-label="Đăng tác phẩm" title="Đăng tác phẩm"><Plus size={18} aria-hidden="true" /><span className="nav-label">Đăng tác phẩm</span></Link>

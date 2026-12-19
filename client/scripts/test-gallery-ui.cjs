@@ -24,6 +24,7 @@ const api = createServer((req, res) => {
     res.setHeader("Content-Type", "image/jpeg"); res.setHeader("Cache-Control", "public, max-age=86400"); res.end(image); return;
   }
   if (url.pathname.startsWith("/api/users/")) return json({ user: { ...artist, createdArtworks: profileWorks } });
+  if (url.pathname === "/api/collections" || url.pathname === "/api/artworks/marketplace") return json({ collections: [], artworks: [], total: 0, pages: 1, filters: { categories: [], collections: [] } });
   if (url.pathname === "/api/artworks") {
     const page = Number(url.searchParams.get("page")) || 1;
     assert.equal(url.searchParams.get("limit"), "12");
@@ -114,6 +115,7 @@ async function main() {
       await page.goto(`http://127.0.0.1:3108${path}`); await chrome();
     }
     assert.deepEqual(errors, []);
+    await require("./check-transfer-ui.cjs")(browser, screenshots);
     console.log("PASS: shared header/footer, 12-item pagination, URL preservation/reset, image/original/IPFS fallbacks, equal cards, desktop/mobile layout. Screenshots: output/ui-review/");
   } finally {
     await browser?.close(); server.kill(); api.closeAllConnections(); await new Promise(done => api.close(done));

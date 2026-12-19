@@ -1,0 +1,51 @@
+.guide-menu { position: relative; flex: none; }
+.guide-menu > summary { display: flex; align-items: center; gap: 7px; min-height: 44px; list-style: none; cursor: pointer; color: #c2c1cf; font-size: 13px; white-space: nowrap; border-bottom: 2px solid transparent; }
+.guide-menu > summary::-webkit-details-marker { display: none; }
+.guide-menu > summary:hover, .guide-menu[open] > summary { color: #fff; }
+.guide-menu > summary[aria-current="page"] { color: #f4f4fa; border-bottom-color: #2c50e6; }
+.guide-dropdown { position: absolute; right: 0; top: calc(100% + 10px); z-index: 55; width: 260px; padding: 6px; border: 1px solid #393c52; border-radius: 12px; background: #191b29; box-shadow: 0 18px 60px #0007; }
+.site-header nav .guide-dropdown a, .guide-dropdown > button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px; min-height: 48px; text-align: left; white-space: normal; color: #e0e4f4; background: transparent; border: 0; border-radius: 8px; font-size: 13px; }
+.guide-dropdown > button:hover, .site-header nav .guide-dropdown a:hover { background: #a5b6ff14; }
+.guide-dropdown small { display: block; margin-top: 4px; color: #929cb9; font-size: 11px; }
+.guide-dropdown svg { flex: none; color: #b5c1f5; }
+[role="dialog"].eth-transfer-dialog { z-index: 70; width: min(460px, calc(100% - 32px)); max-height: calc(100svh - 32px); overflow-y: auto; display: block; padding: 26px; border: 1px solid #3a3e56; border-radius: 16px; background: #151722; color: #f0f2fa; box-shadow: 0 30px 100px #0009; }
+.eth-transfer-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; padding-right: 16px; }
+.eth-transfer-icon { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 1px solid #8fa5ff40; border-radius: 12px; color: #b7c6ff; background: #7992ff16; }
+.eth-transfer-heading h2 { margin: 0 0 6px; font-size: 21px; font-weight: 600; line-height: 1.25; letter-spacing: -.025em; }
+.eth-transfer-heading p { margin: 0; color: #a3acc4; font-size: 12px; line-height: 1.6; }
+.eth-transfer-form { display: grid; gap: 18px; }
+.eth-transfer-field { min-width: 0; }
+.eth-transfer-field label { display: flex; align-items: center; gap: 7px; margin: 0 0 8px; font-size: 12px; color: #c7cde0; font-weight: 500; }
+.eth-sender { padding: 12px 14px; border: 1px solid #363b50; border-radius: 8px; background: #1c2030; }
+.eth-sender output { display: block; font-family: ui-monospace, monospace; font-size: 11px; overflow-wrap: anywhere; line-height: 1.7; }
+.eth-sender > span { display: block; margin-top: 6px; color: #aebdff; font-size: 13px; overflow-wrap: anywhere; }
+.eth-transfer-field input { display: block; width: 100%; min-width: 0; min-height: 46px; padding: 12px 13px; border: 1px solid #3c4259; border-radius: 8px; background: #10121c; color: #eef0fa; font-size: 14px; outline: none; }
+.eth-transfer-field input:focus { border-color: #9eb1ff; box-shadow: 0 0 0 3px #8ca4ff14; }
+.eth-transfer-field input::placeholder { color: #77829e; font-size: 12px; }
+.eth-transfer-field input:disabled { color: #a6b0cb; opacity: .8; }
+.eth-transfer-divider { display: grid; place-items: center; margin: -10px 0; color: #6e7a9d; }
+.eth-amount-input { position: relative; }
+.eth-amount-input input { padding-right: 58px; }
+.eth-amount-input > span { position: absolute; top: 50%; right: 14px; transform: translateY(-50%); color: #8e9ab8; font-size: 12px; }
+.eth-quick-amounts { display: flex; gap: 8px; margin-top: 9px; }
+.eth-quick-amounts button { flex: 1; min-height: 34px; border: 1px solid #363d55; border-radius: 6px; background: #1c2030; color: #aeb8d2; font-size: 12px; }
+.eth-quick-amounts button[aria-pressed="true"] { border-color: #8da4ff; background: #2a3559; color: #e4eaff; }
+.eth-send-button, .eth-wallet-action { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 46px; border: 1px solid #5573ff; border-radius: 8px; background: #3458e9; color: #fff; font-size: 14px; font-weight: 500; }
+.eth-send-button:hover:not(:disabled) { background: #4568f3; }
+.eth-wallet-action { margin-top: -8px; min-height: 38px; border-color: #4b5883; background: #232d49; font-size: 12px; }
+.eth-transfer-dialog button:disabled { opacity: .5; cursor: not-allowed; }
+.eth-self-warning, .eth-transfer-error { display: flex; align-items: start; gap: 6px; margin: 8px 0 0; color: #f4c78a; font-size: 11px; line-height: 1.6; }
+.eth-self-warning svg { flex: none; margin-top: 2px; }
+.eth-transfer-error { margin: 0; color: #ffadb8; font-size: 12px; }
+.eth-transfer-status { display: flex; align-items: center; gap: 9px; padding: 12px; border-radius: 8px; background: #253155; color: #c4d2ff; font-size: 12px; }
+.eth-transfer-status svg { flex: none; }
+.eth-transfer-status.is-success { background: #163b33; color: #a9f2cf; }
+.eth-transfer-status.is-failed { background: #402631; color: #ffb3c0; }
+.eth-explorer-link { display: inline-flex; align-items: center; gap: 6px; color: #afc0ff; font-size: 12px; }
+.eth-transfer-note { margin: -5px 0 0; color: #8591b0; font-size: 11px; line-height: 1.65; text-align: center; }
+.eth-transfer-dialog :focus-visible { outline: 2px solid #a8bbff; outline-offset: 3px; }
+.eth-spin { animation: eth-spin 1s linear infinite; }
+@keyframes eth-spin { to { transform: rotate(360deg); } }
+@media (max-width: 767px) { .guide-menu > summary { justify-content: center; min-width: 36px; } .guide-chevron { display: none; } }
+@media (max-width: 419px) { [role="dialog"].eth-transfer-dialog { padding: 22px 18px; } .eth-transfer-heading { gap: 10px; } .eth-transfer-icon { width: 38px; height: 38px; } }
+@media (prefers-reduced-motion: reduce) { .eth-spin { animation: none; } }
