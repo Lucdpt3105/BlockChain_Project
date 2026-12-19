@@ -106,7 +106,8 @@ Browser → Express backend (:4002) → FastAPI RAG (:8000) → llama.cpp (:8080
 ```
 
 - `/chat` yêu cầu header `X-AI-Bot-Secret`; không gọi trực tiếp từ browser.
-- Câu trả lời chỉ dựa trên chunk truy xuất từ `knowledge/` và kèm citation file/heading.
+- Thông tin cụ thể của sàn dựa trên tài liệu `knowledge/`; nếu thiếu thì nói rõ chưa có thông tin. Câu hỏi kiến thức chung, ngoài lề và lời chào được trả lời bằng kiến thức sẵn có của model, kể cả khi không tìm thấy chunk phù hợp.
+- Câu trả lời không hiển thị trích dẫn nguồn/tên file. Trường `citations` được giữ dưới dạng mảng rỗng để tương thích API. Chính sách này áp dụng cả AI local và Groq fallback ở backend.
 - Service từ chối seed phrase, private key và mật khẩu; không đưa tư vấn đầu tư hay dự đoán giá ETH.
 - Nếu index/model không sẵn sàng, backend trả fallback để marketplace tiếp tục hoạt động.
 

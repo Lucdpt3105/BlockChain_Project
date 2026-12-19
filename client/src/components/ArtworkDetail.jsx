@@ -4,10 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FiCopy, FiLink2, FiTag, FiUser, FiLayers, FiExternalLink } from "react-icons/fi";
-import { Navbar } from "./Navbar";
 import ArtworkPreview from "./ArtworkPreview";
 import BuyArtworkAction from "./BuyArtworkAction";
-import { useMarketplace, useWalletBalance } from "../hooks";
 import { formatEthPrice } from "../utils/formatEthPrice";
 import { assetUrl } from "../utils/api";
 import ArtworkSocial from "./ArtworkSocial";
@@ -28,9 +26,6 @@ function CopyValue({ value, children, label }) {
 
 export default function ArtworkDetail({ artwork }) {
   const router = useRouter();
-  const { currentAccount, chainId, isCorrectNetwork } = useMarketplace();
-  const [transactionVersion, setTransactionVersion] = useState(0);
-  const { balance } = useWalletBalance(currentAccount, chainId, transactionVersion);
   const [active, setActive] = useState("description");
   const [showAll, setShowAll] = useState(false);
   const ownerAddress = artwork.owner?.walletAddress;
@@ -49,7 +44,7 @@ export default function ArtworkDetail({ artwork }) {
 
   return <div className="nft-detail-page">
     <div className="artwork-ambient" aria-hidden="true" style={{ backgroundImage: `url(${JSON.stringify(assetUrl(artwork.thumbnailUrl))})` }} />
-    <Navbar currentAccount={currentAccount} balance={balance} isCorrectNetwork={isCorrectNetwork} onNavigate={() => router.push("/gallery")} />
+
     <main className="content-width nft-detail-main">
       <nav className="nft-breadcrumb" aria-label="Đường dẫn"><Link href="/collections">Bộ sưu tập</Link>{artwork.collection && <><span>›</span><Link href={`/collections/${artwork.collection.id}`}>{artwork.collection.name}</Link></>}<span>›</span><span aria-current="page">{artwork.title}</span></nav>
       <div className="nft-detail-hero">
@@ -61,7 +56,7 @@ export default function ArtworkDetail({ artwork }) {
         <div className="nft-detail-info"><span className="nft-eyebrow">{exhibited ? "ARTWORK SHOWCASE" : "NFT DETAILS"}</span><h1>{artwork.title}</h1><div className="nft-collection-line"><FiLayers />{artwork.collection ? <Link href={`/collections/${artwork.collection.id}`}>{artwork.collection.name}</Link> : <span>Tác phẩm độc lập</span>}{artwork.category && <span>· {artwork.category.name}</span>}</div>
           <div className="nft-creator"><span className="nft-creator-avatar">{artwork.artist?.avatarUrl ? <img src={assetUrl(artwork.artist.avatarUrl)} alt="" /> : (artwork.artist?.username || artwork.artist?.walletAddress || "K").charAt(0).toUpperCase()}</span><div><small>Creator</small><Link href={`/artists/${artwork.artist?.walletAddress || artwork.artist?.id}`}>{artwork.artist?.username || short(artwork.artist?.walletAddress)}</Link></div>{artwork.artist?.id && <ArtistFollow artistId={artwork.artist.id} />}</div>
           <div className="nft-price-line"><div><small>Giá niêm yết</small><strong>{artwork.status === "LISTED" ? `${formatEthPrice(artwork.price)} ETH` : "Chưa mở bán"}</strong></div><span className={`nft-listing-status ${artwork.status === "LISTED" ? "is-listed" : ""}`}>{status}</span></div>
-          <BuyArtworkAction artwork={artwork} onSuccess={() => { setTransactionVersion(value => value + 1); router.refresh(); }} />
+          <BuyArtworkAction artwork={artwork} onSuccess={() => router.refresh()} />
         </div>
       </div>
       <nav className="nft-section-nav" aria-label="Nội dung tác phẩm">{visibleSections.map(([id, label]) => <a key={id} href={`#${id}`} className={active === id ? "active" : ""} onClick={() => setActive(id)}>{label}</a>)}</nav>

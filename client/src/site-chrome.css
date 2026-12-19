@@ -1,0 +1,41 @@
+header.site-header {
+  position: sticky; top: 0; z-index: 50; width: 100%; min-height: 0;
+  padding: 0; background: #101015db; border-bottom: 1px solid #ffffff16;
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+}
+.site-header .header-inner { display: flex; align-items: center; gap: 24px; min-height: 80px; }
+.site-header .brand { flex: none; }
+.site-header .brand-logo { width: 112px; height: auto; }
+.site-header nav { margin-left: auto; gap: clamp(12px, 1.7vw, 28px); }
+.site-header nav a { gap: 7px; min-height: 44px; white-space: nowrap; font-size: 13px; }
+.site-header nav svg { flex: none; }
+.site-header .account-bar { display: flex; align-items: center; gap: 14px; margin: 0; }
+.header-create { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 9px 13px; border: 1px solid #666b9680; border-radius: 8px; background: #8e9ef517; color: #e0e5ff; font-size: 12px; white-space: nowrap; }
+.header-create:hover { background: #8e9ef52c; border-color: #a5b6ff; }
+.site-header .account-name { display: inline-block; max-width: 112px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.site-header :focus-visible { outline: 2px solid #b5c3ff; outline-offset: 4px; }
+.site-content { min-height: calc(100svh - 210px); }
+.site-footer { min-height: 130px; }
+@media (max-width: 1190px) { .site-header .account-name, .site-header .wallet-balance { display: none; } .site-header .header-inner { gap: 18px; } .site-header .account-bar { gap: 10px; } }
+@media (max-width: 1000px) { .header-create .nav-label { display: none; } .site-header .header-inner { gap: 14px; } .site-header nav { gap: 14px; } }
+@media (min-width: 768px) and (max-width: 1000px) {
+  .site-header .header-inner { flex-wrap: wrap; gap: 4px 20px; padding: 12px 0 4px; }
+  .site-header .account-bar { margin-left: auto; }
+  .site-header nav { order: 3; width: 100%; margin: 0; justify-content: space-between; }
+}
+@media (max-width: 767px) {
+  .site-header .header-inner { width: calc(100% - 32px); min-height: 68px; gap: 12px; }
+  .site-header .brand-logo { width: 90px; }
+  .site-header nav { gap: 4px; width: auto; order: initial; }
+  .site-header nav a { justify-content: center; min-width: 36px; }
+  .site-header .nav-label { display: none; }
+  .site-header .account-bar { gap: 8px; }
+  .site-header .account-trigger { padding: 0; gap: 4px; background: transparent; border: 0; }
+  .site-header .account-trigger > svg { display: none; }
+  .header-create { padding: 8px; min-height: 36px; }
+}
+@media (max-width: 419px) {
+  .site-header .header-inner { width: calc(100% - 24px); gap: 6px; flex-wrap: wrap; padding: 10px 0 6px; }
+  .site-header nav { order: 3; width: 100%; justify-content: space-between; margin: 0; }
+  .site-header .account-bar { margin-left: auto; }
+}

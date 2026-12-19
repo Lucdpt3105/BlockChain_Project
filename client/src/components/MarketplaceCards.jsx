@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import ResilientImage from "./ResilientImage";
+import ArtworkMedia from "./ArtworkImage";
 import { FiArrowUpRight } from "react-icons/fi";
 import { formatEthPrice } from "../utils/formatEthPrice";
 
@@ -15,7 +16,7 @@ export function MarketplaceArtworkCard({ artwork, view }) {
   const listed = artwork.status === "LISTED";
   return <Link href={`/artworks/${artwork.id}`} className={`market-card market-art-card ${view === "list" ? "is-list" : ""}`}>
     <div className="market-card-header"><span className="market-avatar">{creatorName(artwork.artist).charAt(0).toUpperCase()}</span><span className="market-creator-name"><small>Creator</small><strong>{creatorName(artwork.artist)}</strong></span><span className="market-token">{artwork.tokenId ? `#${artwork.tokenId}` : "Trưng bày"}</span></div>
-    <ArtworkImage src={artwork.thumbnailUrl} alt={artwork.title} />
+    <div className="market-card-image"><ArtworkMedia artwork={artwork} retry={false} sizes="(max-width: 640px) 50vw, (max-width: 1000px) 33vw, 25vw" /></div>
     <div className="market-card-copy">
       <h3>{artwork.title}</h3>
       <p>{artwork.collection?.name || artwork.category?.name || "Tác phẩm độc lập"}</p>

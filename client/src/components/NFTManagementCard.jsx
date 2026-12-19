@@ -1,17 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { assetUrl } from "../utils/api";
+import ArtworkImage from "./ArtworkImage";
 import { formatEthPrice } from "../utils/formatEthPrice";
 
 export default function NFTManagementCard({ artwork, ownedVariant, pending, canManage, isLoading, onManage, onRetrySync }) {
   const [expanded, setExpanded] = useState(false);
   const [price, setPrice] = useState(Number(artwork.price) > 0 ? String(artwork.price) : "0.1");
   const [error, setError] = useState("");
-  const primary = assetUrl(artwork.thumbnailUrl || artwork.originalIpfsCid);
-  const [source, setSource] = useState(primary);
-  useEffect(() => setSource(primary), [primary]);
   const minted = artwork.tokenId != null;
   const exhibition = !minted && artwork.status === "DRAFT";
   const listed = minted && artwork.status === "LISTED";
@@ -26,7 +23,7 @@ export default function NFTManagementCard({ artwork, ownedVariant, pending, canM
   }
   return <article className="nft-manage-card">
     <div className="nft-manage-top"><span className={`nft-manage-status tone-${pending ? "pending" : minted || exhibition ? "success" : "muted"}`}><i aria-hidden="true" />{label}</span></div>
-    <div className="nft-manage-image">{source ? <img src={source} alt={artwork.title} onError={() => { const fallback = assetUrl(artwork.originalIpfsCid); setSource(source !== fallback ? fallback : ""); }} /> : <span className="nft-manage-image-fallback">Không tải được ảnh</span>}</div>
+    <div className="nft-manage-image"><ArtworkImage artwork={artwork} sizes="(max-width: 640px) 100vw, (max-width: 1000px) 50vw, 33vw" /></div>
     <div className="nft-manage-copy"><h3>{artwork.title}</h3><p className="nft-manage-token">{minted ? `Token #${artwork.tokenId}` : exhibition ? "Chưa tạo NFT · Không mở bán" : "Chưa ghi nhận giao dịch mint"}</p>{ownedVariant && <p className="nft-manage-artist">Nghệ sĩ: {artwork.artist?.username || artwork.artist?.walletAddress || "Chưa cập nhật"}</p>}</div>
     <div className="nft-manage-bottom"><div className="nft-manage-value">{listed ? <strong>{formatEthPrice(artwork.price)} ETH</strong> : <span>{exhibition ? "Trưng bày miễn phí" : minted ? "Chưa niêm yết" : "Chờ hoàn tất"}</span>}</div>
       {pending && <button type="button" className="nft-manage-cta secondary" onClick={onRetrySync} disabled={isLoading}>Đồng bộ giao dịch đã gửi</button>}

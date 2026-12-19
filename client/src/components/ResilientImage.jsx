@@ -16,7 +16,15 @@ function ImageAttempt({ candidates, alt, eager, optimized, sizes, className, onR
   const [index, setIndex] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [direct, setDirect] = useState(false);
   const source = candidates[index];
+  const useOptimizer = optimized && !direct && canOptimizeAsset(source);
+  const fail = () => {
+    setLoaded(false);
+    if (useOptimizer) { setDirect(true); return; }
+    setDirect(false);
+    setIndex(value => value === index ? value + 1 : value);
+  };
   useEffect(() => {
     if (visible) return;
     const observer = new IntersectionObserver(entries => {
@@ -27,11 +35,10 @@ function ImageAttempt({ candidates, alt, eager, optimized, sizes, className, onR
   }, [visible]);
   useEffect(() => {
     if (!visible || loaded || !source) return;
-    const timer = setTimeout(() => setIndex(value => value === index ? value + 1 : value), 8000);
+    const timer = setTimeout(fail, 12000);
     return () => clearTimeout(timer);
-  }, [visible, loaded, source, index, attempt]);
-  const fail = () => setIndex(value => value === index ? value + 1 : value);
+  }, [visible, loaded, source, index, attempt, useOptimizer]);
   return <div ref={host} className={`resilient-image ${className}`} aria-busy={Boolean(source && !loaded)}>
-    {source ? <>{!loaded && <div className="image-skeleton" aria-label="Đang tải ảnh" />}{visible && <Image key={`${source}:${attempt}`} src={source} alt={alt} fill sizes={sizes} unoptimized={!optimized || !canOptimizeAsset(source)} loading="eager" onLoad={() => { setLoaded(true); onReady?.(); }} onError={fail} />}</> : <div className="image-fallback"><span>Không tải được ảnh</span>{retry && candidates.length > 0 && <button type="button" onClick={event => { event.preventDefault(); event.stopPropagation(); setLoaded(false); setIndex(0); setAttempt(value => value + 1); }}>Thử lại</button>}</div>}
+    {source ? <>{!loaded && <div className="image-skeleton" aria-label="Đang tải ảnh" />}{visible && <Image key={`${source}:${attempt}:${useOptimizer}`} src={source} alt={alt} fill sizes={sizes} unoptimized={!useOptimizer} loading={eager ? "eager" : "lazy"} style={{ opacity: loaded ? 1 : 0 }} onLoad={() => { setLoaded(true); onReady?.(); }} onError={fail} />}</> : <div className="image-fallback" role="img" aria-label={`${alt} — không tải được ảnh`}><span>Không tải được ảnh</span>{retry && candidates.length > 0 && <button type="button" onClick={event => { event.preventDefault(); event.stopPropagation(); setLoaded(false); setDirect(false); setIndex(0); setAttempt(value => value + 1); }}>Thử lại</button>}</div>}
   </div>;
 }

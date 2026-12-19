@@ -4,9 +4,18 @@ const ipfsGateways = [...new Set([
   "https://ipfs.io/ipfs/",
 ])].map(url => `${url.replace(/\/+$/, "")}/`);
 export const assetUrl = (uri) => uri?.startsWith("/") ? `${base}${uri}` : uri?.startsWith("ipfs://") ? `${ipfsGateways[0]}${uri.slice(7).replace(/^ipfs\//, "")}` : uri;
-export const assetCandidates = (...uris) => [...new Set(uris.filter(Boolean).flatMap(uri =>
-  uri.startsWith("ipfs://") ? ipfsGateways.map(gateway => `${gateway}${uri.slice(7).replace(/^ipfs\//, "")}`) : [assetUrl(uri)]
-))];
+export const assetCandidates = (...uris) => [...new Set(uris.filter(uri => typeof uri === "string" && uri.trim()).flatMap(value => {
+  const uri = value.trim();
+  if (uri.startsWith("ipfs://")) return ipfsGateways.map(gateway => `${gateway}${uri.slice(7).replace(/^ipfs\//, "")}`);
+  // Stored HTTP gateway URLs must be able to use the same fallback as ipfs://.
+  try {
+    const url = new URL(uri);
+    const trustedGateway = ipfsGateways.some(gateway => url.origin === new URL(gateway).origin);
+    const path = /^\/ipfs\/(.+)/.exec(url.pathname)?.[1];
+    if (trustedGateway && path) return [uri, ...ipfsGateways.map(gateway => `${gateway}${path}${url.search}`)];
+  } catch { /* Relative upload paths are normalized below. */ }
+  return [assetUrl(uri)];
+}))];
 // Only send allow-listed hosts through Next's optimizer. Other existing URLs
 // still render directly instead of raising an invalid image-host error.
 export function canOptimizeAsset(source) {

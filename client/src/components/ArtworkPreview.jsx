@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import ResilientImage from "./ResilientImage";
+import ArtworkImage from "./ArtworkImage";
 import { FiMaximize2, FiX } from "react-icons/fi";
 
 export default function ArtworkPreview({ artwork }) {
@@ -18,9 +18,9 @@ function Preview({ artwork }) {
   }, [open]);
   return <>
     <div className="nft-preview">
-      <ResilientImage sources={[artwork.thumbnailUrl || artwork.originalIpfsCid]} alt={artwork.title} eager sizes="(max-width: 760px) 100vw, 55vw" />
+      <ArtworkImage artwork={artwork} eager sizes="(max-width: 760px) 100vw, 55vw" />
       <button type="button" className="nft-preview-expand" aria-label="Xem ảnh kích thước lớn" onClick={() => setOpen(true)}><FiMaximize2 /></button>
     </div>
-    {open && <div className="nft-lightbox" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false); }}><div role="dialog" aria-modal="true" aria-label={`Xem ảnh ${artwork.title}`}><button type="button" autoFocus aria-label="Đóng ảnh" onClick={() => setOpen(false)}><FiX /></button><ResilientImage sources={[artwork.originalIpfsCid, artwork.thumbnailUrl]} alt={artwork.title} eager optimized={false} /></div></div>}
+    {open && <div className="nft-lightbox" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false); }}><div role="dialog" aria-modal="true" aria-label={`Xem ảnh ${artwork.title}`}><button type="button" autoFocus aria-label="Đóng ảnh" onClick={() => setOpen(false)}><FiX /></button><ArtworkImage artwork={artwork} originalFirst eager optimized={false} /></div></div>}
   </>;
 }

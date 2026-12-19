@@ -7,9 +7,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "./context/AuthContext";
 import { CollectionSection } from "./components/CollectionSection";
 import { FeedbackBanner } from "./components/FeedbackBanner";
-import { Footer } from "./components/Footer";
 import { Hero } from "./components/Hero";
-import { Navbar } from "./components/Navbar";
 import { useMarketplace, useWalletBalance } from "./hooks";
 
 const AssistantChat = dynamic(() => import("./components/AssistantChat").then(module => module.AssistantChat), { loading: () => <aside className="assistant-widget" role="status">Đang mở trợ lý…</aside> });
@@ -76,13 +74,7 @@ const App = () => {
   return (
     <div className="app-shell">
       <div className="welcome-surface">
-        <Navbar
-          currentAccount={currentAccount}
-          balance={balance}
-          isCorrectNetwork={isCorrectNetwork}
-          onConnect={connectWallet}
-          onNavigate={goTo}
-        />
+
 
         <main className="content-width">
           <Hero
@@ -148,7 +140,6 @@ const App = () => {
         </main>
       </div>
 
-      <Footer />
       {chatLoaded ? <AssistantChat initialOpen /> : <aside className="assistant-widget"><button type="button" className="assistant-launcher" aria-label="Mở trợ lý" onClick={() => setChatLoaded(true)}><FiMessageCircle /><span>Hỏi trợ lý</span></button></aside>}
     </div>
   );

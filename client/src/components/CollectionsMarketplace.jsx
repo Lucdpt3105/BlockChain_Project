@@ -4,9 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FiGrid, FiList, FiSearch, FiSliders, FiX } from "react-icons/fi";
 import LikedArtworks from "./LikedArtworks";
-import { Navbar } from "./Navbar";
 import { MarketplaceArtworkCard, MarketplaceCollectionCard } from "./MarketplaceCards";
-import { useMarketplace, useWalletBalance } from "../hooks";
 import { marketplaceRequest } from "../utils/marketplaceQuery";
 import { api } from "../utils/api";
 
@@ -29,8 +27,6 @@ export default function CollectionsMarketplace({ initialData, initialQuery }) {
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const [drawer, setDrawer] = useState(false);
-  const { currentAccount, chainId, isCorrectNetwork } = useMarketplace();
-  const { balance } = useWalletBalance(currentAccount, chainId);
 
   const update = useCallback((patch) => {
     const next = new URLSearchParams(query);
@@ -68,7 +64,7 @@ export default function CollectionsMarketplace({ initialData, initialQuery }) {
   const total = data?.total || 0;
 
   return <div className="market-page">
-    <Navbar currentAccount={currentAccount} balance={balance} isCorrectNetwork={isCorrectNetwork} onNavigate={() => router.push("/gallery")} />
+
     <main className="content-width market-main">
       <header className="market-heading"><span className="section-index">KRYPT / EXPLORE</span><h1>{tab === "liked" ? "Tác phẩm đã thích." : isCollections ? "Bộ sưu tập NFT." : "Khám phá NFT."}</h1><p>{tab === "liked" ? "Những tác phẩm bạn đã thả tim trong Gallery, bao gồm cả tranh trưng bày và NFT." : "Tìm tác phẩm đã mint trên blockchain, khám phá bộ sưu tập và chọn NFT bạn muốn sở hữu."}</p></header>
       <div className="market-topbar"><div className="market-search"><FiSearch /><input value={searchInput} onChange={event => setSearchInput(event.target.value)} placeholder="Tìm NFT, bộ sưu tập, nghệ sĩ hoặc Token ID" aria-label="Tìm kiếm tác phẩm" />{searchInput && <button type="button" aria-label="Xóa tìm kiếm" onClick={() => setSearchInput("")}><FiX /></button>}</div>{!isCollections && tab !== "liked" && <button type="button" className="market-mobile-filter" onClick={() => setDrawer(true)}><FiSliders /> Bộ lọc {selected ? `(${selected})` : ""}</button>}</div>

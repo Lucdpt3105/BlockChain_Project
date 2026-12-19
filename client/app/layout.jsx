@@ -2,6 +2,9 @@ import Providers from "./providers";
 import "../src/index.css";
 import "../src/interior-evolution.css";
 import { siteUrl } from "./lib/seo";
+import { Navbar } from "../src/components/Navbar";
+import { Footer } from "../src/components/Footer";
+import "../src/site-chrome.css";
 
 export const metadata = {
   ...(siteUrl ? { metadataBase: new URL(siteUrl) } : {}),
@@ -22,7 +25,7 @@ export default function RootLayout({ children }) {
   return (
     <html lang="vi">
       <body>
-        <Providers>{children}</Providers>
+        <Providers><Navbar /><div className="site-content">{children}</div><Footer /></Providers>
       </body>
     </html>
   );

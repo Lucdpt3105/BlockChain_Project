@@ -42,7 +42,7 @@ const AssistantChat = ({ initialOpen = false }) => {
     setIsSending(true);
     try {
       const response = await api("/assistant/chat", { method: "POST", body: { message: question } });
-      setMessages((items) => [...items, { role: "assistant", text: response.answer, citations: response.citations || [] }]);
+      setMessages((items) => [...items, { role: "assistant", text: response.answer }]);
     } catch (error) {
       setMessages((items) => [...items, { role: "assistant", text: error.message, isError: true }]);
       if (error.status === 503) setAvailability("offline");
@@ -65,12 +65,9 @@ const AssistantChat = ({ initialOpen = false }) => {
             {messages.map((item, index) => (
               <article className={`assistant-message ${item.role} ${item.isError ? "error" : ""}`} key={`${item.role}-${index}`}>
                 <p>{item.text}</p>
-                {!!item.citations?.length && (
-                  <small>Nguồn: {item.citations.map((citation) => `${citation.source} — ${citation.heading}`).join("; ")}</small>
-                )}
               </article>
             ))}
-            {isSending && <p className="assistant-typing">Đang tìm trong tài liệu…</p>}
+            {isSending && <p className="assistant-typing">Đang trả lời…</p>}
           </div>
           <form onSubmit={send} className="assistant-form">
             <input ref={inputRef} value={message} onChange={(event) => setMessage(event.target.value)} maxLength="1200" placeholder={availability === "ready" ? "Nhập câu hỏi…" : "AI chưa sẵn sàng"} aria-label="Câu hỏi cho trợ lý" disabled={availability !== "ready"} />
