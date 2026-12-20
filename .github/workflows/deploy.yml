@@ -81,6 +81,10 @@ jobs:
         working-directory: backend
       - run: npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
         working-directory: backend
+      - run: node --test scripts/test-api.cjs scripts/test-collections.cjs scripts/test-assistant.cjs scripts/test-assistant-quota.cjs
+        working-directory: backend
+      - run: node --test scripts/test-api-postgres.cjs
+        working-directory: backend
       - run: node --test scripts/test-moderation-remote.cjs ../deploy/railway-nsfw/test.cjs
         working-directory: backend
       - run: node --test scripts/test-pinata-upload.cjs scripts/test-chain-receipt.cjs
@@ -95,6 +99,8 @@ jobs:
         working-directory: client
       - run: npx playwright install --with-deps chromium
         working-directory: client
+      - run: node --test scripts/test-swagger-ui.cjs
+        working-directory: backend
       - run: node --test scripts/test-verification.cjs scripts/test-admin.cjs
         working-directory: backend
         env:
