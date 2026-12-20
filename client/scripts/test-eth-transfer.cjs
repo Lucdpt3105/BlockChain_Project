@@ -22,6 +22,11 @@ test("collection query and detail route have distinct active navigation", async 
   assert.equal(primaryNavSection("/collections", "all"), "explore");
   assert.equal(primaryNavSection("/collections", null), "explore");
   assert.equal(primaryNavSection("/collections/example", null), "collections");
+  assert.equal(primaryNavSection("/profile/collections", null), "collections");
+  assert.equal(primaryNavSection("/profile/collections/new", null), "collections");
+  assert.equal(primaryNavSection("/profile/collections/example", null), "collections");
+  assert.equal(primaryNavSection("/profile/personal", null), null);
+  assert.equal(primaryNavSection("/dashboard/collection", null), "mine");
 });
 
 test("validates address and ETH as exact wei without floating point", async () => {

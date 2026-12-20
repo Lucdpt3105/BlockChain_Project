@@ -81,7 +81,7 @@ jobs:
         working-directory: backend
       - run: npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
         working-directory: backend
-      - run: node --test scripts/test-api.cjs scripts/test-collections.cjs scripts/test-assistant.cjs scripts/test-assistant-quota.cjs
+      - run: node --test scripts/test-api.cjs scripts/test-collections.cjs scripts/test-cloudinary-avatar.cjs scripts/test-assistant.cjs scripts/test-assistant-quota.cjs
         working-directory: backend
       - run: node --test scripts/test-api-postgres.cjs
         working-directory: backend

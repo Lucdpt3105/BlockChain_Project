@@ -5,11 +5,7 @@ import { AuthenticatedRequest } from "../../common/middlewares/auth.middleware";
 import { prisma } from "../../config/prisma";
 import { currentMintedArtworkIds } from "../artworks/chainVisible";
 import sharp from "sharp";
-import { promises as fs } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { randomUUID } from "node:crypto";
-import { uploadFileToIPFS } from "../../config/pinata";
+import { uploadCollectionImage } from "../../config/cloudinary";
 
 const imageUrl = z.string().trim().max(2048).refine(value => {
   if (!value) return true;
@@ -31,16 +27,15 @@ const updateCollectionSchema = createCollectionSchema.partial().refine(
 export class CollectionsController {
   static async uploadImage(req: AuthenticatedRequest, res: Response): Promise<void> {
     if (!req.file || !["avatar", "cover"].includes(req.body.kind)) { res.status(400).json({ error: "Chọn ảnh JPG, PNG hoặc WebP và loại ảnh hợp lệ." }); return; }
-    const temporary = join(tmpdir(), `krypt-collection-${randomUUID()}.webp`);
-    let stored = false;
+    let image: Buffer;
     try {
       const cover = req.body.kind === "cover";
-      await sharp(req.file.buffer, { limitInputPixels: 40_000_000 }).rotate().resize(cover ? 1600 : 400, cover ? 600 : 400, { fit: "cover" }).webp({ quality: 85 }).toFile(temporary);
-      stored = true;
-      const url = await uploadFileToIPFS(temporary, `collection-${req.body.kind}.webp`);
+      image = await sharp(req.file.buffer, { limitInputPixels: 40_000_000 }).rotate().resize(cover ? 1600 : 400, cover ? 600 : 400, { fit: "cover" }).webp({ quality: 85 }).toBuffer();
+    } catch { res.status(422).json({ error: "Ảnh không hợp lệ hoặc có kích thước quá lớn." }); return; }
+    try {
+      const url = await uploadCollectionImage(req.user!.userId, req.body.kind, image);
       res.status(201).json({ success: true, url });
-    } catch { res.status(stored ? 503 : 422).json({ error: stored ? "Chưa lưu được ảnh. Vui lòng thử lại." : "Ảnh không hợp lệ hoặc có kích thước quá lớn." }); }
-    finally { await fs.unlink(temporary).catch(() => undefined); }
+    } catch { res.status(503).json({ error: "Chưa lưu được ảnh lên Cloudinary. Vui lòng thử lại hoặc kiểm tra cấu hình." }); }
   }
 
   static async manage(req: AuthenticatedRequest, res: Response): Promise<void> {

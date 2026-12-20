@@ -48,7 +48,7 @@ operation("put", "/api/collections/{id}", "Collections", "Sửa bộ sưu tập 
 operation("delete", "/api/collections/{id}", "Collections", "Xóa bộ sưu tập, giữ lại tác phẩm/NFT", true, { responses: { "204": { description: "Đã xóa bộ; tác phẩm được gỡ nhóm" }, "401": error, "403": error, "404": error, "500": error } });
 operation("post", "/api/collections/{id}/artworks", "Collections", "Thêm tác phẩm do chính mình sáng tác", true, { requestBody: json(object({ artworkId: text }, ["artworkId"])), responses: { "200": { description: "Đã thêm" }, "400": error, "401": error, "403": error, "404": error, "409": error, "500": error } });
 operation("delete", "/api/collections/{id}/artworks", "Collections", "Gỡ tác phẩm khỏi bộ", true, { requestBody: json(object({ artworkId: text }, ["artworkId"])), responses: { "204": { description: "Đã gỡ; giữ nguyên quyền sở hữu NFT" }, "400": error, "401": error, "403": error, "404": error, "500": error } });
-operation("post", "/api/collections/images", "Collections", "Upload avatar/cover JPG, PNG, WebP tối đa 4 MB", true, {
+operation("post", "/api/collections/images", "Collections", "Upload avatar/cover lên Cloudinary, JPG/PNG/WebP tối đa 4 MB", true, {
   requestBody: { required: true, content: { "multipart/form-data": { schema: object({ kind: { type: "string", enum: ["avatar", "cover"] }, image: { type: "string", format: "binary" } }, ["kind", "image"]) } } },
   responses: { "201": { description: "Đã lưu, trả về { success, url }" }, "400": error, "401": error, "413": error, "422": error, "429": error, "503": error },
 });

@@ -32,3 +32,32 @@ test('Cloudinary avatar upload uses a signed user folder and returns CDN URL', a
     else process.env.CLOUDINARY_URL = previousUrl;
   }
 });
+
+test('Cloudinary collection uploads use separate user/kind folders and handle failures', async () => {
+  const previousUrl = process.env.CLOUDINARY_URL;
+  const previousFetch = global.fetch;
+  process.env.CLOUDINARY_URL = 'cloudinary://demo-key:demo-secret@demo-cloud';
+  const { uploadCollectionImage } = require('../dist/config/cloudinary');
+  const image = await sharp({ create: { width: 400, height: 400, channels: 3, background: '#3659a8' } }).webp().toBuffer();
+  try {
+    for (const kind of ['avatar', 'cover']) {
+      const folder = `krypt/collections/author/${kind}`;
+      global.fetch = async (url, options) => {
+        assert.equal(new URL(url).hostname, 'api.cloudinary.com');
+        assert.equal(options.body.get('folder'), folder);
+        assert.ok(options.body.get('signature'));
+        assert.equal(options.body.get('file').name, `collection-${kind}.webp`);
+        return { ok: true, json: async () => ({ secure_url: `https://res.cloudinary.com/demo-cloud/image/upload/${kind}.webp`, public_id: `${folder}/one` }) };
+      };
+      assert.match(await uploadCollectionImage('author', kind, image), /res\.cloudinary\.com/);
+    }
+    global.fetch = async () => ({ ok: false, json: async () => ({ error: 'unavailable' }) });
+    await assert.rejects(uploadCollectionImage('author', 'cover', image), /Cloudinary/);
+    delete process.env.CLOUDINARY_URL;
+    await assert.rejects(uploadCollectionImage('author', 'avatar', image), /chưa được cấu hình/);
+  } finally {
+    global.fetch = previousFetch;
+    if (previousUrl === undefined) delete process.env.CLOUDINARY_URL;
+    else process.env.CLOUDINARY_URL = previousUrl;
+  }
+});
