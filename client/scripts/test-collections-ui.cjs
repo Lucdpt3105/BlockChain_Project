@@ -69,11 +69,18 @@ const management = () => ({ collection: publicCollection(), availableArtworks: a
     await context.route('**/_next/image?**', route => new URL(route.request().url()).searchParams.get('url')?.startsWith('/uploads/') ? route.fulfill({ contentType: 'image/png', body: picture }) : route.continue());
     await context.addCookies([{ name: 'artmarket_refresh', value: 'fixture-refresh', url: origin, httpOnly: true }]);
     const page = await context.newPage();
+    const checkCollectionIndicator = async () => {
+      const nav = page.getByRole('navigation', { name: 'Điều hướng chính' });
+      await expect(nav.locator('a[aria-current="page"]')).toHaveCount(1);
+      await expect(nav.getByRole('link', { name: 'Bộ sưu tập', exact: true })).toHaveAttribute('aria-current', 'page');
+    };
     const errors = []; page.on('pageerror', error => errors.push(error.message));
     const checkOverflow = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Horizontal overflow at ${page.url()}`);
     await page.goto(`${origin}/profile/collections`);
     await expect(page.getByRole('heading', { name: 'Bắt đầu bộ sưu tập đầu tiên' })).toBeVisible();
+    await checkCollectionIndicator();
     await page.getByRole('button', { name: 'Tạo bộ sưu tập', exact: true }).click();
+    await checkCollectionIndicator();
     await page.getByLabel('Tên bộ sưu tập', { exact: true }).fill('Sài Gòn về đêm');
     await page.getByLabel('Mô tả · tùy chọn', { exact: true }).fill('Câu chuyện của những ánh đèn.');
     for (const label of ['Ảnh đại diện · tùy chọn', 'Ảnh bìa · tùy chọn']) {
@@ -82,6 +89,7 @@ const management = () => ({ collection: publicCollection(), availableArtworks: a
     }
     await page.getByRole('button', { name: 'Tạo bộ sưu tập mới', exact: true }).click();
     await page.waitForURL('**/profile/collections/night');
+    await checkCollectionIndicator();
     await expect(page.getByRole('heading', { name: 'Quản lý bộ sưu tập', exact: true })).toBeVisible();
     assert.equal(collection.avatarUrl, '/uploads/fixture.png'); assert.equal(collection.coverImageUrl, '/uploads/fixture.png');
     for (const id of ['sold', 'listed']) {

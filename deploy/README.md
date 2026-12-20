@@ -73,6 +73,8 @@ Không thêm `--local`. Người được cấp quyền cần đăng nhập lạ
 
 ## Avatar Cloudinary và Gallery cộng đồng
 
+Ảnh đại diện và ảnh bìa bộ sưu tập cũng dùng `CLOUDINARY_URL` qua backend: JPG/PNG/WebP tối đa 4 MB, xử lý WebP 400×400 (avatar) hoặc 1600×600 (bìa), lưu tại `krypt/collections/<userId>/avatar` và `krypt/collections/<userId>/cover`. API `/api/collections/images` trả URL CDN để form lưu cùng bộ sưu tập. Ảnh bộ sưu tập đã lưu trước đó vẫn giữ URL hiện tại; ảnh upload mới được lưu vào Cloudinary.
+
 Đặt `CLOUDINARY_URL` trong `backend/.env` khi chạy local và trong **Fly secrets** khi deploy production. Dùng URL dạng `cloudinary://API_KEY:API_SECRET@CLOUD_NAME`; không đưa secret vào frontend hoặc Git. Backend ký yêu cầu upload, nén avatar thành WebP 512×512 và lưu trong thư mục riêng của từng tài khoản trên Cloudinary. Người dùng tải ảnh từ máy hoặc chọn lại ảnh mình đã tải lên tại `/profile/personal`; ảnh hiển thị qua `res.cloudinary.com`. Thư viện chỉ liệt kê avatar của chính tài khoản đang đăng nhập. Ảnh tác phẩm/NFT tiếp tục dùng luồng Pinata và kiểm duyệt hiện có.
 
 Gallery tại `/gallery` dẫn đến `/create` để đăng ảnh trưng bày miễn phí. Tác phẩm công khai có lượt thích và bình luận; trang nghệ sĩ có nút theo dõi. Người xem đọc được nội dung, tài khoản đã đăng nhập mới được tương tác. Chỉ chủ bình luận hoặc admin được xóa bình luận. Trước khi chạy bản backend mới trên production, áp dụng migration `20261218_gallery_social` bằng `prisma migrate deploy` như quy trình deploy hiện có.

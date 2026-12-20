@@ -55,3 +55,9 @@ Thumbs.db
 *.swp
 .history/
 .neon
+
+# Local report drafts and supporting assets
+/Myself/BaoCao_Nhom4.docx
+/Myself/BaoCao_Nhom4_KRYPT.md
+/Myself/bao-cao-assets/
+/Myself/~$*.docx

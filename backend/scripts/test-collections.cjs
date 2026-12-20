@@ -34,8 +34,16 @@ const db = {
 function stub(module, exports) { const id = require.resolve(module); require.cache[id] = { id, filename: id, loaded: true, exports }; }
 stub('../dist/config/prisma', { prisma: db });
 stub('../dist/modules/artworks/chainVisible', { currentMintedArtworkIds: async () => [] });
-const imagePaths = [];
-stub('../dist/config/pinata', { uploadFileToIPFS: async file => { imagePaths.push(file); const meta = await sharp(file).metadata(); assert.equal(meta.format, 'webp'); assert.equal(meta.width, 1600); assert.equal(meta.height, 600); return 'ipfs://test-cover'; } });
+let cloudinaryUnavailable = false;
+stub('../dist/config/cloudinary', { uploadCollectionImage: async (userId, kind, image) => {
+  assert.equal(userId, 'artist');
+  const meta = await sharp(image).metadata();
+  assert.equal(meta.format, 'webp');
+  assert.equal(meta.width, kind === 'cover' ? 1600 : 400);
+  assert.equal(meta.height, kind === 'cover' ? 600 : 400);
+  if (cloudinaryUnavailable) throw new Error('Cloudinary unavailable');
+  return `https://res.cloudinary.com/demo/image/upload/collection-${kind}.webp`;
+} });
 
 test('collections enforce authorship, preserve sold NFTs, validate images and safely ungroup', async () => {
   const app = express(); app.use(express.json()); app.use('/collections', require('../dist/modules/collections/collections.routes').default);
@@ -81,16 +89,14 @@ test('collections enforce authorship, preserve sold NFTs, validate images and sa
     await request(`/${collection.id}`, { method: 'PUT', body: { name: 'Updated name', avatarUrl: 'ipfs://avatar', coverImageUrl: 'https://example.com/cover.webp', ownerId: 'buyer' } });
     assert.equal(collections.get(collection.id).ownerId, 'artist');
     assert.equal(collections.get(collection.id).avatarUrl, 'ipfs://avatar');
-    const photo = new FormData(); photo.set('kind', 'cover'); photo.set('image', new Blob([await sharp({ create: { width: 20, height: 20, channels: 3, background: '#333' } }).png().toBuffer()], { type: 'image/png' }), 'cover.png');
-    assert.equal((await request('/images', { method: 'POST', body: photo }, 201)).url, 'ipfs://test-cover');
-    for (const file of imagePaths) {
-      // The response can arrive while the handler's asynchronous finally is unlinking.
-      for (let attempt = 0; attempt < 20; attempt++) {
-        if (!await fs.stat(file).then(() => true, () => false)) break;
-        await new Promise(resolve => setTimeout(resolve, 10));
-      }
-      await assert.rejects(fs.stat(file), { code: 'ENOENT' });
+    const photo = new FormData(); photo.set('image', new Blob([await sharp({ create: { width: 20, height: 20, channels: 3, background: '#333' } }).png().toBuffer()], { type: 'image/png' }), 'cover.png');
+    for (const kind of ['avatar', 'cover']) {
+      photo.set('kind', kind);
+      assert.equal((await request('/images', { method: 'POST', body: photo }, 201)).url, `https://res.cloudinary.com/demo/image/upload/collection-${kind}.webp`);
     }
+    cloudinaryUnavailable = true;
+    await request('/images', { method: 'POST', body: photo }, 503);
+    cloudinaryUnavailable = false;
     const invalid = new FormData(); invalid.set('kind', 'cover'); invalid.set('image', new Blob(['invalid'], { type: 'image/png' }), 'fake.png');
     await request('/images', { method: 'POST', body: invalid }, 422);
     await request(`/${collection.id}`, { method: 'DELETE' }, 204);

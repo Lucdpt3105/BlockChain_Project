@@ -135,6 +135,8 @@ Kiểm thử: `cd backend; npm run test:verification` (PostgreSQL Docker local, 
 
 ## API chính
 
+Mở **Swagger UI** tại `/api/docs/` trên backend (local mặc định <http://localhost:4000/api/docs/>, runner local dùng cổng `4002`). OpenAPI JSON tại `/api/openapi.json`; hỗ trợ JWT Authorize và Try it out cho các API chính. Xem [hướng dẫn demo và kiểm thử API](backend/API-TESTING.md). Chạy `npm run test:api` trong `backend` để kiểm thử HTTP, bộ sưu tập và quota AI.
+
 - `GET /api/artworks`, `GET /api/artworks/:id`, `POST /api/artworks/upload`, `POST /api/artworks/:id/prepare-mint`, `POST /api/artworks/:id/confirm-mint`, `POST /api/artworks/:id/sync`
 - `GET /api/users/:walletAddress`, `PUT /api/users/profile`; `GET /api/users` dành cho ADMIN.
 - `GET/POST /api/collections`, `GET/PUT/DELETE /api/collections/:id`.
