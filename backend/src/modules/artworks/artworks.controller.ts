@@ -49,6 +49,10 @@ export class ArtworksController {
       if (!exhibition && !req.user.walletAddress) { res.status(403).json({ error: "Hãy liên kết MetaMask trước khi tạo NFT." }); return; }
 
       const { title, description, price } = req.body;
+      const collectionId = req.body.collectionId || null;
+      if (collectionId !== null && (typeof collectionId !== "string" || !await prisma.collection.findFirst({ where: { id: collectionId, ownerId: req.user.userId }, select: { id: true } }))) {
+        res.status(403).json({ error: "Hãy chọn bộ sưu tập do bạn tạo." }); return;
+      }
 
       if (description !== undefined && (typeof description !== "string" || description.length > 2000)) {
         res.status(400).json({ error: "Mô tả tối đa 2000 ký tự." }); return;
@@ -122,7 +126,7 @@ export class ArtworksController {
         title: title.trim(), description: description || "", price: numericPrice,
         thumbnailUrl, originalIpfsCid, metadataIpfsCid,
         status: exhibition ? ArtworkStatus.DRAFT : ArtworkStatus.PENDING,
-        artistId: req.user.userId, ownerId: req.user.userId,
+        artistId: req.user.userId, ownerId: req.user.userId, collectionId,
       });
 
       console.log(`[Upload] Artwork created successfully with DB ID: ${artwork.id}, Metadata URI: ${metadataUri}`);

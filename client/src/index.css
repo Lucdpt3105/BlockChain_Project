@@ -247,6 +247,11 @@ summary { cursor: pointer; min-height: 44px; padding: 12px 0; }
 .assistant-close:hover { background: #ffffff16; }
 .assistant-messages { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .assistant-welcome, .assistant-typing { color: #b6bad1; font-size: 13px; line-height: 1.5; }
+.assistant-suggestions { display: grid; gap: 8px; }
+.assistant-suggestions button { padding: 10px 12px; border: 1px solid #617def66; border-radius: 10px; background: #617def14; color: #dce3ff; text-align: left; font-size: 12px; line-height: 1.5; }
+.assistant-suggestions button:hover:enabled { background: #617def30; }
+.assistant-quota { padding: 8px 12px; color: #b6bad1; font-size: 11px; line-height: 1.5; }
+.assistant-quota a { color: #c4d0ff; text-decoration: underline; }
 .assistant-message { max-width: 92%; padding: 10px 12px; border-radius: 12px; background: #292d42; color: #edeef8; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 .assistant-message.user { align-self: flex-end; background: #2952e3; }
 .assistant-message.error { background: #4b2636; color: #ffd0dc; }

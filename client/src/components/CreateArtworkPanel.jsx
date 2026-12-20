@@ -33,7 +33,7 @@ export const CreateArtworkPanel = ({
   const { previewUrl, handleFileChange, clearPreview } = useImagePreview();
   const { register, handleSubmit, reset, setError, clearErrors, watch, formState: { errors, isSubmitting } } = useForm({
     resolver: zodResolver(ArtworkFormSchema),
-    defaultValues: { image: undefined, title: "", description: "", price: "0.1", mode: "exhibit" },
+    defaultValues: { image: undefined, title: "", description: "", price: "0.1", mode: "exhibit", collectionId: "" },
     mode: "onBlur",
   });
   const mode = watch("mode");
@@ -53,6 +53,19 @@ export const CreateArtworkPanel = ({
   const [checking, setChecking] = useState(false);
   const [notice, setNotice] = useState("");
   const [history, setHistory] = useState([]);
+  const [collections, setCollections] = useState([]);
+  const [collectionsLoading, setCollectionsLoading] = useState(true);
+  const [collectionsError, setCollectionsError] = useState("");
+  const [collectionsReload, setCollectionsReload] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setCollectionsLoading(true); setCollectionsError("");
+    getAccessToken().then(token => api("/collections/mine", { token, cache: "no-store" }))
+      .then(data => { if (active) setCollections(data.collections || []); })
+      .catch(error => { if (active) setCollectionsError(error.message); })
+      .finally(() => { if (active) setCollectionsLoading(false); });
+    return () => { active = false; };
+  }, [getAccessToken, collectionsReload]);
   useEffect(() => { let active = true; getAccessToken().then(token => api("/artworks/verifications/mine", { token })).then(data => { if (active) setHistory(data.verifications.filter(item => !item.artworkId)); }).catch(() => {}); return () => { active = false; }; }, [getAccessToken]);
   async function resume(id) {
     if (!id) return;
@@ -106,6 +119,7 @@ export const CreateArtworkPanel = ({
     formData.append("title", values.title.trim());
     formData.append("description", values.description.trim());
     formData.append("mode", values.mode);
+    if (values.collectionId) formData.append("collectionId", values.collectionId);
     if (values.mode === "mint") formData.append("price", values.price.trim());
     const success = await (values.mode === "exhibit" ? onExhibit(formData) : onMint(formData));
     if (success) {
@@ -149,6 +163,11 @@ export const CreateArtworkPanel = ({
         <label htmlFor="art-description">Mô tả · tùy chọn</label>
         <textarea id="art-description" rows={3} maxLength={1000} disabled={isLoading || isSubmitting} placeholder="Câu chuyện hoặc thông tin về tác phẩm" {...register("description")} />
         {errors.description && <p className="field-error" role="alert">{errors.description.message}</p>}
+
+        <label htmlFor="art-collection">Bộ sưu tập · tùy chọn</label>
+        <select id="art-collection" disabled={isLoading || isSubmitting || collectionsLoading} {...register("collectionId")}><option value="">{collectionsLoading ? "Đang tải bộ sưu tập…" : "Không thuộc bộ sưu tập"}</option>{collections.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
+        <div className="collection-select-actions"><Link href="/profile/collections" target="_blank" rel="noopener noreferrer">Tạo / quản lý bộ sưu tập ↗</Link><button type="button" disabled={isLoading || isSubmitting || collectionsLoading} onClick={() => setCollectionsReload(value => value + 1)}>Tải lại danh sách</button></div>
+        {collectionsError && <p className="field-error" role="alert">{collectionsError} Bạn vẫn có thể đăng tác phẩm độc lập và thêm vào bộ sau.</p>}
 
         {mode === "mint" && <><label htmlFor="art-price">Giá dự kiến · ETH</label><input id="art-price" type="text" inputMode="decimal" disabled={isLoading || isSubmitting} {...register("price")} />{errors.price && <p className="field-error" role="alert">{errors.price.message}</p>}</>}
         <button type="submit" disabled={!(mode === "exhibit" ? canExhibit : canTransact) || isLoading || isSubmitting || checking || !eligible} className="button primary">

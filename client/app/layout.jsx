@@ -6,6 +6,7 @@ import { Navbar } from "../src/components/Navbar";
 import { Footer } from "../src/components/Footer";
 import "../src/site-chrome.css";
 import "../src/eth-transfer.css";
+import "../src/collections.css";
 
 export const metadata = {
   ...(siteUrl ? { metadataBase: new URL(siteUrl) } : {}),
