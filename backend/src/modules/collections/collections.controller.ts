@@ -4,10 +4,23 @@ import { z } from "zod";
 import { AuthenticatedRequest } from "../../common/middlewares/auth.middleware";
 import { prisma } from "../../config/prisma";
 import { currentMintedArtworkIds } from "../artworks/chainVisible";
+import sharp from "sharp";
+import { promises as fs } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import { uploadFileToIPFS } from "../../config/pinata";
+
+const imageUrl = z.string().trim().max(2048).refine(value => {
+  if (!value) return true;
+  try { return ["https:", "http:", "ipfs:"].includes(new URL(value).protocol); } catch { return false; }
+}, "Địa chỉ ảnh không hợp lệ.").nullable().optional();
 
 const createCollectionSchema = z.object({
   name: z.string().trim().min(3).max(80),
   description: z.string().trim().max(500).optional(),
+  avatarUrl: imageUrl,
+  coverImageUrl: imageUrl,
 });
 
 const updateCollectionSchema = createCollectionSchema.partial().refine(
@@ -16,7 +29,37 @@ const updateCollectionSchema = createCollectionSchema.partial().refine(
 );
 
 export class CollectionsController {
+  static async uploadImage(req: AuthenticatedRequest, res: Response): Promise<void> {
+    if (!req.file || !["avatar", "cover"].includes(req.body.kind)) { res.status(400).json({ error: "Chọn ảnh JPG, PNG hoặc WebP và loại ảnh hợp lệ." }); return; }
+    const temporary = join(tmpdir(), `krypt-collection-${randomUUID()}.webp`);
+    let stored = false;
+    try {
+      const cover = req.body.kind === "cover";
+      await sharp(req.file.buffer, { limitInputPixels: 40_000_000 }).rotate().resize(cover ? 1600 : 400, cover ? 600 : 400, { fit: "cover" }).webp({ quality: 85 }).toFile(temporary);
+      stored = true;
+      const url = await uploadFileToIPFS(temporary, `collection-${req.body.kind}.webp`);
+      res.status(201).json({ success: true, url });
+    } catch { res.status(stored ? 503 : 422).json({ error: stored ? "Chưa lưu được ảnh. Vui lòng thử lại." : "Ảnh không hợp lệ hoặc có kích thước quá lớn." }); }
+    finally { await fs.unlink(temporary).catch(() => undefined); }
+  }
+
+  static async manage(req: AuthenticatedRequest, res: Response): Promise<void> {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const collection = await prisma.collection.findUnique({ where: { id: req.params.id } });
+      if (!collection) { res.status(404).json({ error: "Không tìm thấy bộ sưu tập." }); return; }
+      if (collection.ownerId !== req.user!.userId) { res.status(403).json({ error: "Chỉ tác giả mới được quản lý bộ sưu tập này." }); return; }
+      const select = { id: true, title: true, thumbnailUrl: true, tokenId: true, status: true, collectionId: true, ownerId: true } as const;
+      const [artworks, availableArtworks] = await Promise.all([
+        prisma.artwork.findMany({ where: { collectionId: collection.id, archivedAt: null }, select, orderBy: { createdAt: "desc" } }),
+        prisma.artwork.findMany({ where: { artistId: req.user!.userId, collectionId: null, archivedAt: null }, select, orderBy: { createdAt: "desc" } }),
+      ]);
+      res.json({ success: true, collection: { ...collection, artworks }, availableArtworks });
+    } catch { res.status(500).json({ error: "Không tải được bộ sưu tập. Vui lòng thử lại." }); }
+  }
+
   static async mine(req: AuthenticatedRequest, res: Response): Promise<void> {
+    res.setHeader("Cache-Control", "no-store");
     try {
       const collections = await prisma.collection.findMany({ where: { ownerId: req.user!.userId }, orderBy: { createdAt: "desc" }, include: { _count: { select: { artworks: true } } } });
       res.json({ success: true, count: collections.length, collections });
@@ -31,9 +74,10 @@ export class CollectionsController {
         prisma.artwork.findUnique({ where: { id: artworkId } }),
       ]);
       if (!collection || !artwork) { res.status(404).json({ error: "Không tìm thấy bộ sưu tập hoặc tác phẩm." }); return; }
-      if (collection.ownerId !== req.user!.userId || artwork.artistId !== req.user!.userId) { res.status(403).json({ error: "Chỉ chủ sở hữu mới được thêm tác phẩm." }); return; }
-      const updated = await prisma.artwork.update({ where: { id: artwork.id }, data: { collectionId: collection.id } });
-      res.json({ success: true, artwork: updated });
+      if (collection.ownerId !== req.user!.userId || artwork.artistId !== req.user!.userId) { res.status(403).json({ error: "Bạn chỉ được thêm tác phẩm do mình sáng tác vào bộ sưu tập của mình." }); return; }
+      const updated = await prisma.artwork.updateMany({ where: { id: artwork.id, artistId: req.user!.userId, archivedAt: null, OR: [{ collectionId: null }, { collectionId: collection.id }] }, data: { collectionId: collection.id } });
+      if (!updated.count) { res.status(409).json({ error: "Tác phẩm đã thuộc bộ sưu tập khác hoặc đã lưu trữ. Hãy gỡ khỏi bộ cũ trước." }); return; }
+      res.json({ success: true, artwork: { ...artwork, collectionId: collection.id } });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
@@ -46,9 +90,8 @@ export class CollectionsController {
       const collection = await prisma.collection.findUnique({ where: { id: req.params.id } });
       if (!collection) { res.status(404).json({ error: "Không tìm thấy bộ sưu tập." }); return; }
       if (collection.ownerId !== req.user!.userId && req.user!.role !== UserRole.ADMIN) { res.status(403).json({ error: "Bạn không có quyền chỉnh sửa bộ sưu tập này." }); return; }
-      const artwork = await prisma.artwork.findFirst({ where: { id: artworkId, collectionId: collection.id } });
-      if (!artwork) { res.status(404).json({ error: "Tác phẩm không thuộc bộ sưu tập này." }); return; }
-      await prisma.artwork.update({ where: { id: artwork.id }, data: { collectionId: null } });
+      const result = await prisma.artwork.updateMany({ where: { id: artworkId, collectionId: collection.id }, data: { collectionId: null } });
+      if (!result.count) { res.status(404).json({ error: "Tác phẩm không thuộc bộ sưu tập này." }); return; }
       res.status(204).end();
     } catch (error: any) {
       res.status(500).json({ error: error.message });
@@ -74,7 +117,7 @@ export class CollectionsController {
       const collections = rows.map(({ artworks, ...collection }) => {
         const prices = artworks.filter(item => item.status === "LISTED").map(item => item.price);
         const floorPrice = prices.reduce((floor, price) => floor === null || price.lessThan(floor) ? price : floor, null as typeof prices[number] | null);
-        return { ...collection, coverImage: artworks[0]?.thumbnailUrl || null, artworkCount: artworks.length, floorPrice };
+        return { ...collection, coverImage: collection.coverImageUrl || artworks[0]?.thumbnailUrl || null, artworkCount: artworks.length, floorPrice };
       });
       res.json({ success: true, count: collections.length, total, page, limit, pages: Math.max(1, Math.ceil(total / limit)), collections });
     } catch (error: any) {

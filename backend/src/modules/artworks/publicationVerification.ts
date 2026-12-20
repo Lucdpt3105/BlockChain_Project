@@ -36,6 +36,7 @@ export async function createVerifiedArtwork(verificationId: string, data: Prisma
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(73910241)`;
     const verification = await tx.artworkVerification.findUnique({ where: { id: verificationId } });
     if (!verification || verification.userId !== data.artistId || verification.artworkId || verification.expiresAt <= new Date() || !isMintEligible(verification)) throw new VerificationError("Hồ sơ đã được sử dụng, hết hạn hoặc chưa được duyệt.", 409);
+    if (data.collectionId && !await tx.collection.findFirst({ where: { id: data.collectionId, ownerId: data.artistId }, select: { id: true } })) throw new VerificationError("Bộ sưu tập không còn tồn tại hoặc không thuộc tác giả.", 409);
     if (verification.verificationStatus !== "APPROVED") {
       const known = await tx.artworkFingerprint.findMany({ where: { algorithmVersion: verification.algorithmVersion }, select: { sha256: true, pHash: true } });
       if (known.some(item => item.sha256 === verification.sha256 || isPotentialMatch(item.pHash, verification.pHash))) throw new VerificationError("Tác phẩm trùng hoặc tương đồng đã được đăng. Hãy kiểm tra lại ảnh.", 409);

@@ -19,6 +19,8 @@
     "migrate:demo-avatars": "node dist/seed/migrateDemoAvatars.js",
     "test:seed:exhibition": "npm run build && node --test scripts/test-exhibition-seed.cjs",
     "test:social": "npm run build && node --test scripts/test-social.cjs",
+    "test:assistant": "npm run build && node --test scripts/test-assistant.cjs scripts/test-assistant-quota.cjs",
+    "test:collections": "npm run build && node --test scripts/test-collections.cjs",
     "test:cloudinary": "npm run build && node --test scripts/test-cloudinary-avatar.cjs",
     "seed:status": "node scripts/seed-status.cjs --local --verify-chain",
     "fingerprint:backfill": "tsx scripts/backfill-fingerprints.ts",

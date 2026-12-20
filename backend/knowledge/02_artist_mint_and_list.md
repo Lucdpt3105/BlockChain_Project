@@ -13,7 +13,7 @@
 4. Bấm **Tạo NFT**:
    - Backend sẽ tự nén ảnh preview định dạng WebP (tối đa 800px) kèm watermark `ART MARKETPLACE • PREVIEW`, đồng thời đẩy ảnh gốc và file metadata JSON lên IPFS (hoặc local storage khi dev) để lấy `metadataUri`.
    - MetaMask bật lên yêu cầu xác nhận giao dịch `mintArtwork`. Bạn bấm **Confirm** và chờ blockchain xác nhận.
-5. Khi hoàn tất, tác phẩm xuất hiện trong tab **Của tôi** ở trạng thái trong bộ sưu tập (`DRAFT`).
+5. Khi hoàn tất, tác phẩm xuất hiện trong **NFT của tôi**, đã mint và chưa niêm yết. Bộ sưu tập chủ đề được chọn riêng khi đăng tác phẩm hoặc trong **Hồ sơ → Bộ sưu tập**.
 
 ## Cách đăng bán (Niêm yết / List) NFT
 1. Vào tab **Của tôi**, tìm tác phẩm bạn đang sở hữu.

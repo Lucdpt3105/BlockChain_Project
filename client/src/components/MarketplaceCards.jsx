@@ -5,6 +5,7 @@ import ResilientImage from "./ResilientImage";
 import ArtworkMedia from "./ArtworkImage";
 import { FiArrowUpRight } from "react-icons/fi";
 import { formatEthPrice } from "../utils/formatEthPrice";
+import { assetUrl } from "../utils/api";
 
 function ArtworkImage({ src, alt }) {
   return <div className="market-card-image"><ResilientImage retry={false} sources={[src]} alt={alt} sizes="(max-width: 640px) 50vw, (max-width: 1000px) 33vw, 25vw" /></div>;
@@ -27,8 +28,8 @@ export function MarketplaceArtworkCard({ artwork, view }) {
 }
 
 export function MarketplaceCollectionCard({ collection, view }) {
-  return <Link href={`/collections/${collection.id}?nftOnly=1`} className={`market-card market-collection-card ${view === "list" ? "is-list" : ""}`}>
-    <div className="market-card-header"><span className="market-avatar">{creatorName(collection.owner).charAt(0).toUpperCase()}</span><span className="market-creator-name"><small>Creator</small><strong>{creatorName(collection.owner)}</strong></span></div>
+  return <Link href={`/collections/${collection.id}`} className={`market-card market-collection-card ${view === "list" ? "is-list" : ""}`}>
+    <div className="market-card-header"><span className="market-avatar">{collection.avatarUrl ? <img src={assetUrl(collection.avatarUrl)} alt="" /> : creatorName(collection.owner).charAt(0).toUpperCase()}</span><span className="market-creator-name"><small>Creator</small><strong>{creatorName(collection.owner)}</strong></span></div>
     <ArtworkImage src={collection.coverImage} alt={`Ảnh bìa ${collection.name}`} />
     <div className="market-card-copy">
       <h3>{collection.name}</h3>

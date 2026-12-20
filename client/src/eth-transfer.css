@@ -4,7 +4,7 @@
 .guide-menu > summary:hover, .guide-menu[open] > summary { color: #fff; }
 .guide-menu > summary[aria-current="page"] { color: #f4f4fa; border-bottom-color: #2c50e6; }
 .guide-dropdown { position: absolute; right: 0; top: calc(100% + 10px); z-index: 55; width: 260px; padding: 6px; border: 1px solid #393c52; border-radius: 12px; background: #191b29; box-shadow: 0 18px 60px #0007; }
-.site-header nav .guide-dropdown a, .guide-dropdown > button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px; min-height: 48px; text-align: left; white-space: normal; color: #e0e4f4; background: transparent; border: 0; border-radius: 8px; font-size: 13px; }
+.site-header nav .guide-dropdown > a, .site-header nav .guide-dropdown > button { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; padding: 12px; min-height: 52px; text-align: left; white-space: normal; color: #e0e4f4; background: transparent; border: 0; border-radius: 8px; font-size: 13px; line-height: 1.5; }
 .guide-dropdown > button:hover, .site-header nav .guide-dropdown a:hover { background: #a5b6ff14; }
 .guide-dropdown small { display: block; margin-top: 4px; color: #929cb9; font-size: 11px; }
 .guide-dropdown svg { flex: none; color: #b5c1f5; }

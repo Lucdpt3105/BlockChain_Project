@@ -54,6 +54,16 @@ model User {
   artworkComments ArtworkComment[]
   following ArtistFollow[] @relation("Following")
   followers ArtistFollow[] @relation("Followers")
+  assistantRequests AssistantRequest[]
+}
+
+model AssistantRequest {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
 }
 
 model AuthToken {
@@ -175,6 +185,8 @@ model Collection {
   id          String     @id @default(uuid())
   name        String
   description String?
+  avatarUrl   String?
+  coverImageUrl String?
   ownerId     String
   owner       User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   artworks    Artwork[]

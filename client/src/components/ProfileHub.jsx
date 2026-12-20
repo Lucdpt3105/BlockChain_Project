@@ -14,12 +14,13 @@ import ProfileSecurity from "./ProfileSecurity";
 import MetaMaskMark from "./MetaMaskMark";
 import { configuredChainId, networkName } from "../utils/network";
 import AvatarPicker from "./AvatarPicker";
+import CollectionManager from "./CollectionManager";
 
 const personalSchema = z.object({ username: z.string().trim().min(3, "Tên cần ít nhất 3 ký tự.").max(40), bio: z.string().trim().max(250), avatarUrl: z.union([z.literal(""), z.string().url("URL ảnh không hợp lệ.")]) });
 const emailSchema = z.object({ email: z.string().trim().email("Email không hợp lệ.") });
 const passwordSchema = z.object({ currentPassword: z.string(), password: z.string().min(8, "Cần ít nhất 8 ký tự.").regex(/[a-z]/i, "Cần có chữ cái.").regex(/\d/, "Cần có chữ số."), confirm: z.string() })
   .refine(data => data.password === data.confirm, { path: ["confirm"], message: "Mật khẩu xác nhận chưa khớp." });
-const tabs = [["overview", "/profile", "Tổng quan"], ["personal", "/profile/personal", "Thông tin cá nhân"], ["wallet", "/profile/wallet", "Ví Blockchain"], ["security", "/profile/security", "Bảo mật"]];
+const tabs = [["overview", "/profile", "Tổng quan"], ["personal", "/profile/personal", "Thông tin cá nhân"], ["wallet", "/profile/wallet", "Ví Blockchain"], ["collections", "/profile/collections", "Bộ sưu tập"], ["security", "/profile/security", "Bảo mật"]];
 
 function ProfileCard({ children, title }) { return <section className="profile-card"><h2>{title}</h2>{children}</section>; }
 
@@ -33,13 +34,12 @@ function PersonalAvatarPreview({ src, initials, name, pending, changed }) {
   </aside>;
 }
 
-export default function ProfileHub({ mode }) {
+export default function ProfileHub({ mode, collectionId }) {
   const router = useRouter();
   const { user, status, getAccessToken, signOut, refresh } = useAuth();
   const { currentAccount, chainId, connectWallet, linkWallet, unlinkWallet, updateProfile } = useMarketplace();
   const { balance } = useWalletBalance(user?.walletAddress && currentAccount?.toLowerCase() === user.walletAddress.toLowerCase() ? currentAccount : "", chainId, user?.walletAddress);
   const [counts, setCounts] = useState(null);
-  const [collections, setCollections] = useState([]);
   const [feedback, setFeedback] = useState("");
   const [busy, setBusy] = useState(false);
   const [avatarLocalPreview, setAvatarLocalPreview] = useState(null);
@@ -61,12 +61,6 @@ export default function ProfileHub({ mode }) {
       .catch(error => { if (active) setLoadError(error.message); });
     return () => { active = false; };
   }, [status, getAccessToken]);
-  useEffect(() => {
-    if (mode !== "collections" || status !== "authenticated") return;
-    let active = true;
-    getAccessToken().then(token => api("/collections/mine", { token })).then(data => { if (active) setCollections(data.collections || []); }).catch(error => { if (active) setLoadError(error.message); });
-    return () => { active = false; };
-  }, [mode, status, getAccessToken]);
 
   async function act(task) {
     setBusy(true); setFeedback("");
@@ -76,7 +70,7 @@ export default function ProfileHub({ mode }) {
   }
 
   if (status === "loading") return <main className="profile-state">Đang tải hồ sơ…</main>;
-  if (!user) return <main className="profile-state"><h1>Hãy đăng nhập để xem hồ sơ.</h1><Link className="button primary" href="/login?next=%2Fprofile">Đăng nhập</Link></main>;
+  if (!user) return <main className="profile-state"><h1>Hãy đăng nhập để xem hồ sơ.</h1><Link className="button primary" href={`/login?next=${encodeURIComponent(mode === "collections" ? `/profile/collections${collectionId ? `/${collectionId}` : ""}` : "/profile")}`}>Đăng nhập</Link></main>;
   const initials = (user.username || user.email || "K").split(" ").map(word => word[0]).slice(0, 2).join("").toUpperCase();
   const connected = Boolean(user.walletAddress && currentAccount?.toLowerCase() === user.walletAddress.toLowerCase());
 
@@ -97,7 +91,7 @@ export default function ProfileHub({ mode }) {
     {mode === "wallet" && <ProfileCard title="Ví Blockchain">{user.walletAddress ? <><div className="profile-wallet-line"><MetaMaskMark /><span>{user.walletAddress}</span><button type="button" onClick={() => navigator.clipboard.writeText(user.walletAddress)} aria-label="Sao chép địa chỉ ví"><FiCopy /></button></div><p>Trạng thái: {connected ? "Đã kết nối đúng ví" : "Chưa kết nối đúng ví trong trình duyệt"}</p><p>Mạng: {chainId === configuredChainId ? networkName : chainId ? `Chain ID ${chainId}` : "Chưa xác định"}</p><p>Số dư: {connected && balance ? `${balance} ETH` : "Chưa thể truy vấn"}</p><p className="profile-positive"><FiCheckCircle /> Quyền sở hữu ví đã được xác minh bằng chữ ký.</p>{!connected && <button type="button" className="button secondary" onClick={connectWallet}>Kết nối MetaMask</button>}<small>Gỡ liên kết chỉ đổi ví dùng trên KRYPT; NFT trên blockchain vẫn thuộc ví cũ.</small></> : <><p>Liên kết MetaMask để tạo NFT, mua bán tác phẩm và quản lý tài sản kỹ thuật số của bạn.</p><button type="button" className="button primary full" disabled={busy} onClick={() => act(async () => { await linkWallet(); setFeedback("Đã liên kết MetaMask thành công."); const next = new URLSearchParams(window.location.search).get("next"); if (next?.startsWith("/") && !next.startsWith("//") && !next.includes("\\")) router.push(next); })}><MetaMaskMark /> Liên kết MetaMask</button><small>KRYPT không lưu private key hoặc cụm từ khôi phục ví.</small></>}</ProfileCard>}
     {mode === "wallet" && user.walletAddress && <ProfileCard title="Gỡ liên kết ví"><p>Chỉ gỡ địa chỉ ví khỏi hồ sơ KRYPT. NFT và giao dịch trên blockchain vẫn thuộc ví cũ.</p><button type="button" className="button secondary" disabled={busy} onClick={() => act(async () => { if (!window.confirm("Gỡ ví khỏi hồ sơ? NFT trên blockchain vẫn thuộc ví cũ. Bạn cần đăng nhập bằng email để tiếp tục dùng tài khoản này.")) return; await unlinkWallet(); setFeedback("Đã gỡ liên kết ví. Bạn có thể liên kết ví MetaMask khác."); })}>Gỡ liên kết ví</button></ProfileCard>}
     {mode === "security" && <ProfileSecurity user={user} />}
-    {mode === "collections" && <ProfileCard title="Bộ sưu tập của tôi">{collections.length ? <div className="simple-artwork-list">{collections.map(item => <Link href={`/collections/${item.id}`} key={item.id}><span>{item.name}</span><span>{item._count?.artworks || 0} tác phẩm</span></Link>)}</div> : <p>Bạn chưa có bộ sưu tập nào.</p>}</ProfileCard>}
+    {mode === "collections" && <CollectionManager key={`${user.id}:${collectionId || "list"}`} collectionId={collectionId} />}
     {feedback && <p className={feedback.startsWith("Đã") ? "auth-success" : "auth-error"} role="status">{feedback}</p>}
   </main>;
 }

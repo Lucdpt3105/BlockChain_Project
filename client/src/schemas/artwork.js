@@ -5,6 +5,7 @@ export const ArtworkFormSchema = z.object({
   title: z.string().trim().min(3, "Tên tác phẩm cần ít nhất 3 ký tự.").max(120, "Tên tác phẩm tối đa 120 ký tự."),
   description: z.string().trim().max(1000, "Mô tả tối đa 1.000 ký tự."),
   mode: z.enum(["exhibit", "mint"]),
+  collectionId: z.string().optional(),
   price: z.string().trim(),
 }).superRefine((values, context) => {
   if (values.mode === "mint" && !/^(?=.*[1-9])\d+(\.\d{1,18})?$/.test(values.price)) {

@@ -43,6 +43,7 @@ export async function api(path, { token, body, timeoutMs, ...options } = {}) {
   if (!response.ok) {
     const error = new Error(data.error || "Không kết nối được máy chủ. Hãy thử lại.");
     error.status = response.status;
+    error.quota = data.quota;
     throw error;
   }
   return data;

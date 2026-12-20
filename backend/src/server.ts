@@ -65,7 +65,7 @@ app.get("/health", (_req: Request, res: Response) => {
 
 app.use((_req: Request, res: Response) => { res.status(404).json({ error: "Không tìm thấy API." }); });
 app.use((error: any, req: Request, res: Response, _next: NextFunction) => {
-  const avatar = req.path === "/api/users/me/avatar";
+  const avatar = req.path === "/api/users/me/avatar" || req.path === "/api/collections/images";
   res.status(error.code === "LIMIT_FILE_SIZE" ? 413 : 400).json({ error: error.code === "LIMIT_FILE_SIZE" ? avatar ? "Avatar tối đa 4 MB." : "Ảnh tối đa 25 MB." : "Yêu cầu không hợp lệ. Hãy kiểm tra tệp và thử lại." });
 });
 
