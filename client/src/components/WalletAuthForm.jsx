@@ -109,8 +109,11 @@ export default function WalletAuthForm({ mode }) {
     setBusy("email"); setEmailError("");
     try {
       if (registerMode) {
-        await registerWithEmail(values.email, values.password, values.username);
-        router.push(`/verify-email?email=${encodeURIComponent(values.email)}`);
+        await registerWithEmail(values.email, values.password, values.username, false);
+        const pending = await prepareEmailVerification(values.email);
+        if (!pending.requiresEmailVerification) throw new Error(pending.error || "Không thể gửi email xác thực.");
+        await sendIdentityVerification(pending.email, pending.ticket);
+        router.push(`/verify-email?email=${encodeURIComponent(pending.email)}&ticket=${encodeURIComponent(pending.ticket)}`);
       } else {
         const user = await loginWithEmail(values.email, values.password);
         await user.reload();

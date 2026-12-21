@@ -89,17 +89,17 @@ test('matching legacy email links after mailbox proof and preserves account ID a
   const pending = await call(controller.exchange, { idToken: socialToken, intent: 'login' });
   assert.equal(pending.statusCode, 202); assert.equal(state.users.length, 1);
   const verified = await complete(pending.body.ticket);
-  assert.deepEqual(verified.body, { success: true }); assert.equal(verified.body.token, undefined);
+  assert.equal(verified.body.success, true); assert.ok(verified.body.token); assert.equal(verified.body.user.id, existing.id);
   assert.equal(state.users[0].id, existing.id); assert.equal(state.users[0].passwordHash, passwordHash);
   const loggedIn = await call(controller.exchange, { idToken: socialToken, intent: 'login' });
   assert.equal(loggedIn.statusCode, 200); assert.equal(loggedIn.body.user.id, existing.id); assert.ok(loggedIn.body.token);
   const legacy = await call(EmailAuthController.login, { email: existing.email, password: 'Password1!' });
   assert.equal(legacy.statusCode, 200); assert.equal(legacy.body.user.id, existing.id);
 });
-test('verification accepts each ticket once and never creates a session', async () => {
+test('verification accepts each ticket once and issues a session after proof', async () => {
   const pending = await call(controller.exchange, { idToken: identity('google.com'), intent: 'login' });
   const done = await complete(pending.body.ticket);
-  assert.equal(done.statusCode, 200); assert.equal(state.refresh.length, 0);
+  assert.equal(done.statusCode, 200); assert.equal(state.refresh.length, 1);
   assert.equal((await complete(pending.body.ticket)).statusCode, 400);
 });
 test('provider verification flags and another mailbox cannot complete an application email ticket', async () => {
