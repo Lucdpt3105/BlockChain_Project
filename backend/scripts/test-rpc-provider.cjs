@@ -1,7 +1,26 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { ethers } = require('ethers');
-const { ThrottledRpcProvider } = require('../dist/config/rpcProvider');
+const { ThrottledRpcProvider, rpcPollingInterval } = require('../dist/config/rpcProvider');
+
+test('polling defaults conserve remote credits and reject unsafe configuration', () => {
+  const previous = process.env.RPC_POLLING_INTERVAL_MS;
+  try {
+    delete process.env.RPC_POLLING_INTERVAL_MS;
+    assert.equal(rpcPollingInterval('https://rpc.example.test'), 60000);
+    assert.equal(rpcPollingInterval('http://127.0.0.1:8545'), 15000);
+    assert.equal(rpcPollingInterval('http://[::1]:8545'), 15000);
+    process.env.RPC_POLLING_INTERVAL_MS = '120000';
+    assert.equal(rpcPollingInterval('https://rpc.example.test'), 120000);
+    for (const value of ['0', '-1', 'NaN', 'Infinity', '300001', '1000.5']) {
+      process.env.RPC_POLLING_INTERVAL_MS = value;
+      assert.throws(() => rpcPollingInterval('https://rpc.example.test'), /RPC_POLLING_INTERVAL_MS/);
+    }
+  } finally {
+    if (previous === undefined) delete process.env.RPC_POLLING_INTERVAL_MS;
+    else process.env.RPC_POLLING_INTERVAL_MS = previous;
+  }
+});
 
 test('RPC queue retries gateway errors without ids and survives permanent failures', async () => {
   const original = ethers.JsonRpcProvider.prototype._send;

@@ -10,7 +10,7 @@ app.listen(PORT, () => {
   console.log(`🚀 [Backend API] Server running on http://localhost:${PORT}`);
   console.log(`🖼️ [Uploads] Serving processed images at http://localhost:${PORT}/uploads`);
   console.log(`=======================================================`);
-  startBlockchainListener();
+  void startBlockchainListener();
   const cleanup = () => cleanExpiredUploads().catch(() => console.error("Verification cleanup failed"));
   void cleanup();
   setInterval(cleanup, 60 * 60 * 1000).unref();

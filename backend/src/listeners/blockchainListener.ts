@@ -1,13 +1,20 @@
 import { prisma } from "../config/prisma";
-import { getArtMarketplaceContract, getArtNFTContract } from "../config/blockchain";
+import { getArtMarketplaceContract, getArtNFTContract, provider } from "../config/blockchain";
+import type { EventFilter, Log } from "ethers";
 import { reconcileArtwork } from "../modules/artworks/chainSync";
 
 let started = false;
 
 // Events trigger the same receipt-backed reconciliation used by API and seed.
 // Sales are upserted by their real transaction hash; no synthetic hashes are created.
-export function startBlockchainListener(): void {
+export async function startBlockchainListener(): Promise<void> {
+  if (process.env.BLOCKCHAIN_LISTENER_ENABLED === "false") {
+    console.log("[Listener] Background blockchain synchronization is disabled.");
+    return;
+  }
   if (started) return;
+  started = true;
+  const subscriptions: { filter: EventFilter; listener: (log: Log) => void }[] = [];
   try {
     const nft = getArtNFTContract();
     const market = getArtMarketplaceContract();
@@ -21,12 +28,32 @@ export function startBlockchainListener(): void {
         await reconcileArtwork(artwork.id);
       } catch (error) { console.error(`[Listener] Token ${tokenId}:`, error); }
     };
-    market.on("ItemListed", (_seller, address, tokenId) => { if (String(address).toLowerCase() === nftAddress) void sync(tokenId); });
-    market.on("ItemSold", (_buyer, _seller, address, tokenId) => { if (String(address).toLowerCase() === nftAddress) void sync(tokenId); });
-    market.on("ItemCanceled", (_seller, address, tokenId) => { if (String(address).toLowerCase() === nftAddress) void sync(tokenId); });
-    market.on("ListingPriceUpdated", (_seller, address, tokenId) => { if (String(address).toLowerCase() === nftAddress) void sync(tokenId); });
-    nft.on("Transfer", (_from, _to, tokenId) => { void sync(tokenId); });
-    started = true;
-    console.log("[Listener] Marketplace and NFT events are synchronizing with PostgreSQL.");
-  } catch (error) { console.warn("[Listener] Blockchain listener unavailable:", error); }
+    // One OR-topic filter for all marketplace events, instead of four HTTP filters.
+    // ItemSold indexes nftAddress differently, so check its decoded address below.
+    const marketFilter = {
+      address: String(market.target),
+      topics: [["ItemListed", "ItemSold", "ItemCanceled", "ListingPriceUpdated"].map(name => market.interface.getEvent(name)!.topicHash)],
+    };
+    const marketListener = (log: Log) => {
+      const event = market.interface.parseLog(log);
+      if (event && String(event.args.nftAddress).toLowerCase() === nftAddress) void sync(event.args.tokenId);
+    };
+    const transferFilter = { address: String(nft.target), topics: [nft.interface.getEvent("Transfer")!.topicHash] };
+    const transferListener = (log: Log) => {
+      const event = nft.interface.parseLog(log);
+      if (event) void sync(event.args.tokenId);
+    };
+    for (const subscription of [
+      { filter: marketFilter, listener: marketListener },
+      { filter: transferFilter, listener: transferListener },
+    ]) {
+      subscriptions.push(subscription);
+      await provider.on(subscription.filter, subscription.listener);
+    }
+    console.log(`[Listener] Two blockchain event filters active; polling every ${provider.pollingInterval}ms.`);
+  } catch (error) {
+    await Promise.allSettled(subscriptions.map(({ filter, listener }) => provider.off(filter, listener)));
+    started = false;
+    console.warn("[Listener] Blockchain listener unavailable:", error);
+  }
 }

@@ -2,6 +2,26 @@
 
 REST API của ArtMarket, dùng **Node.js, Express, TypeScript, PostgreSQL và Prisma**. Backend quản lý tài khoản, tác phẩm, bộ sưu tập, quyền quản trị, lưu trữ ảnh và đồng bộ dữ liệu NFT với blockchain. Giao dịch được ví ký trên chain; sửa database không thay thế giao dịch blockchain.
 
+## RPC và hạn mức Infura
+
+Credit RPC vẫn được tính khi đọc blockchain, kể cả không phát sinh giao dịch. Backend trên Fly chạy liên tục; listener dùng hai bộ lọc HTTP (marketplace và NFT Transfer). Mặc định polling mỗi 60 giây với RPC từ xa, 15 giây với loopback. `RPC_POLLING_INTERVAL_MS` cho phép đặt từ 1000 đến 300000 ms; Fly đặt 15000 ms để cập nhật nhanh khi demo. Đồng bộ sự kiện từ ví bên ngoài có thể chậm thêm khoảng một chu kỳ polling, chưa tính thời gian xử lý.
+
+Đặt `BLOCKCHAIN_LISTENER_ENABLED=false` rồi khởi động lại nếu cần ngừng đồng bộ nền. Khi tắt, thay đổi trực tiếp từ ví bên ngoài không tự cập nhật database qua listener; các API đọc/xác nhận giao dịch vẫn có thể gọi RPC. Listener hiện tại không có cơ chế tự phát lại toàn bộ khoảng thời gian bị tắt.
+
+Trang chi tiết trả dữ liệu tác phẩm và lịch sử database trước, không chờ RPC. Lịch sử blockchain được bổ sung từ cache và đọc nền, ưu tiên block mới nhất; tối đa hai khoảng block mỗi lượt và hai tác phẩm đồng thời, dùng hai truy vấn log mỗi khoảng. Các lượt sau tiếp tục từ cursor, không quét lại toàn bộ. `historyStatus` phân biệt `loading`, `partial`, `ready`, `unavailable`; giao diện thử cập nhật tối đa sáu lượt, cách nhau 5 giây sau mỗi phản hồi, và cho phép tải thêm. Cache giữ tối đa 100 tác phẩm, 1000 sự kiện mỗi tác phẩm; hoàn tất thì chờ 30 giây mới kiểm tra block mới, RPC lỗi cũng nghỉ 30 giây. Trạng thái chưa đầy đủ được hiển thị rõ.
+
+Đặt `DEPLOYMENT_BLOCK` đúng block triển khai để tránh đọc ngược về genesis. Các cursor/cache hiện giữ trong bộ nhớ và mất khi tiến trình khởi động lại. Khi kiểm tra usage, xem thống kê theo API key, network và RPC method trên dashboard Infura; đặc biệt `eth_getFilterChanges`, `eth_blockNumber`, `eth_chainId` và `eth_getLogs`. Nhiều instance backend dùng chung key sẽ cộng dồn usage. Thay đổi cấu hình/mã local chỉ có hiệu lực trên Fly sau khi triển khai lại. `npm run test:artwork-detail` kiểm tra trang chi tiết vẫn trả dữ liệu khi RPC treo và lịch sử nền tiếp tục đúng khoảng block.
+
+### RPC dự phòng
+
+`RPC_URL` là endpoint chính. `RPC_FALLBACK_URLS` nhận các URL HTTP(S) dự phòng, phân cách bằng dấu phẩy, bắt buộc cùng `CHAIN_ID`. Fly cấu hình PublicNode Sepolia (`https://ethereum-sepolia-rpc.publicnode.com`) làm dự phòng. Local Hardhat để danh sách trống. Provider kiểm tra chain ID trước khi sử dụng từng endpoint; khi endpoint lỗi quota/HTTP 402, 429, lỗi máy chủ hoặc mất kết nối, chuyển sang endpoint kế tiếp. Endpoint hết quota được nghỉ một giờ trước khi thử lại, lỗi tạm thời nghỉ 30 giây. Nếu tất cả đều lỗi, API vẫn báo lỗi; fallback không bảo đảm RPC công cộng luôn sẵn sàng. Không ghi URL chứa API key vào log cảnh báo.
+
+Khi có fallback, listener dùng `eth_getLogs` thay cho filter ID riêng trên từng nhà cung cấp, để đổi endpoint không mang nhầm filter ID. `RPC_LOG_BLOCK_RANGE` mặc định 5000 (1..50000): lịch sử dài hơn được đọc nhiều lượt liên tiếp. Nếu một endpoint từ chối khoảng block hoặc số lượng kết quả, tự chia nhỏ và ghi nhớ kích thước nhỏ hơn cho endpoint đó trong tiến trình hiện tại. Giới hạn block không phải giới hạn tổng lịch sử có thể đọc. Vẫn cần đặt `DEPLOYMENT_BLOCK` đúng để tránh rất nhiều truy vấn không cần thiết.
+
+PublicNode là RPC miễn phí dùng chung, có giới hạn lưu lượng và không cam kết uptime: [tài liệu nhà cung cấp](https://ethereum.publicnode.com/?sepolia=). Fallback này áp dụng cho backend. Các giao dịch trên trình duyệt vẫn do MetaMask ký và gửi qua RPC được cấu hình trong ví; nếu ví cũng đang dùng Infura đã hết quota thì cần đổi RPC Sepolia trong MetaMask sang endpoint còn hoạt động. Không thay đổi chain ID hoặc địa chỉ contract khi đổi RPC.
+
+Chạy `npm run test:rpc` trong thư mục `backend` để build và kiểm tra fallback, chia khoảng log, listener và xác minh receipt bằng các RPC giả lập trên máy; các kiểm thử này không gửi giao dịch hay dùng quota Infura.
+
 ## 1. Chọn cách chạy
 
 | Chế độ | Lệnh | Cổng mặc định | Đặc điểm |
