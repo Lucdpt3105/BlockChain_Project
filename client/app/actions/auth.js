@@ -113,7 +113,12 @@ export async function prepareEmailVerification(email) {
 export async function completeEmailVerification(input) {
   const parsed = z.object({ ticket: z.string().regex(/^[\w-]{43}$/), idToken: z.string().min(100).max(10_000) }).safeParse(input);
   if (!parsed.success) return { success: false, error: "Liên kết xác thực không hợp lệ." };
-  return backend("/email/complete", parsed.data);
+  const result = await backend("/email/complete", parsed.data);
+  if (result.success) {
+    await saveRefreshCookie(result.refreshToken, true);
+    return { success: true, token: result.token, user: result.user };
+  }
+  return result;
 }
 
 export async function consumeDiscordToken() {

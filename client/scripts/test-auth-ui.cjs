@@ -28,7 +28,7 @@ const idToken = `${jwtPart({ alg: 'RS256', typ: 'JWT' })}.${jwtPart({ sub: 'fixt
     }
     if (req.url === '/api/auth/email/complete') {
       assert.equal(body.ticket, ticket); assert.equal(body.idToken, idToken); completed++;
-      return json({ success: true });
+      return json({ success: true, token: 'fixture-app-token', refreshToken: 'fixture-app-refresh', user: { id: 'fixture-account', email, username: 'Artist', role: 'USER' } });
     }
     if (req.url === '/api/auth/discord/authorize') return discordEnabled ? json({ url: `https://discord.com/oauth2/authorize?state=${body.state}` }) : json({ error: 'not configured' }, 503);
     if (req.url === '/api/auth/discord/exchange') return json({ customToken: 'fixture-discord-token' });
@@ -56,6 +56,7 @@ const idToken = `${jwtPart({ alg: 'RS256', typ: 'JWT' })}.${jwtPart({ sub: 'fixt
       const body = route.request().postDataJSON();
       let response;
       if (url.includes('accounts:sendOobCode')) { assert.equal(body.requestType, 'EMAIL_SIGNIN'); emailsSent++; response = { email }; }
+      else if (url.includes('accounts:resetPassword')) response = { email, requestType: 'VERIFY_EMAIL' };
       else if (url.includes('accounts:signInWithEmailLink')) response = { localId: 'fixture-user', email, idToken, refreshToken: 'fixture-refresh', expiresIn: '3600', isNewUser: false };
       else if (url.includes('accounts:lookup')) response = { users: [{ localId: 'fixture-user', email, emailVerified: true, providerUserInfo: [{ providerId: 'password', email, rawId: email }], createdAt: String(Date.now()), lastLoginAt: String(Date.now()) }] };
       else if (url.includes('accounts:signInWithIdp')) {
@@ -104,14 +105,13 @@ const idToken = `${jwtPart({ alg: 'RS256', typ: 'JWT' })}.${jwtPart({ sub: 'fixt
     assert.equal(walletVerifications, 2); assert.equal(emailsSent, 1);
     await page.evaluate(value => sessionStorage.setItem('krypt_pending_social', JSON.stringify(value)), { email, credential: FacebookAuthProvider.credential('fixture-facebook-access').toJSON(), createdAt: Date.now() });
     await page.goto(`${origin}/verify-email?ticket=${ticket}&mode=signIn&oobCode=fixture-email-code&apiKey=fixture-key`);
-    await expect(page).toHaveURL(`${origin}/login?verified=1`);
-    await expect(page.getByRole('status')).toContainText('Email đã được xác thực');
+    await expect(page).toHaveURL(`${origin}/profile`);
     assert.equal(completed, 1);
     assert.equal(socialLinks, 1);
     assert.equal(await page.evaluate(() => sessionStorage.getItem('krypt_pending_social')), null);
-    assert.equal((await context.cookies()).some(cookie => cookie.name === 'artmarket_refresh'), false);
+    assert.ok((await context.cookies()).some(cookie => cookie.name === 'artmarket_refresh' && cookie.httpOnly));
     await page.goto(`${origin}/verify-email?mode=verifyEmail&oobCode=fixture-verification-code`);
-    await expect(page).toHaveURL(`${origin}/login?verified=1`);
+    await expect(page.getByRole('status')).toContainText('Email đã xác thực');
     assert.equal(completed, 1);
     await page.goto(`${origin}/verify-email?mode=resetPassword&oobCode=password-code`);
     await expect(page).toHaveURL(`${origin}/reset-password?oobCode=password-code`);
@@ -137,7 +137,7 @@ const idToken = `${jwtPart({ alg: 'RS256', typ: 'JWT' })}.${jwtPart({ sub: 'fixt
       await page.screenshot({ path: path.join(output, `auth-${pathname.slice(1)}-mobile.png`), fullPage: true });
     }
     assert.deepEqual(errors, []);
-    console.log('Auth UI passed: desktop/mobile 2x2 buttons, wallet email onboarding, Firebase email-link and verification callbacks, login redirect without session, Discord state and configuration errors.');
+    console.log('Auth UI passed: desktop/mobile 2x2 buttons, wallet email onboarding, email-link auto-login, verification callbacks, Discord state and configuration errors.');
   } finally {
     if (browser) await browser.close();
     web.kill(); fixture.closeAllConnections(); await new Promise(resolve => fixture.close(resolve));

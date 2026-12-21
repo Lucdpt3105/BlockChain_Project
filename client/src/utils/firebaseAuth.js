@@ -1,7 +1,7 @@
 "use client";
 
 import { getApp, getApps, initializeApp } from "firebase/app";
-import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, verifyPasswordResetCode, confirmPasswordReset, signOut, EmailAuthProvider, linkWithCredential, reauthenticateWithCredential, updatePassword, updateProfile } from "firebase/auth";
+import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, verifyPasswordResetCode, confirmPasswordReset, signOut, EmailAuthProvider, linkWithCredential, reauthenticateWithCredential, updatePassword, updateProfile, checkActionCode } from "firebase/auth";
 import { GoogleAuthProvider, FacebookAuthProvider, OAuthCredential, signInWithPopup, signInWithCustomToken, sendSignInLinkToEmail, signInWithEmailLink, isSignInWithEmailLink, applyActionCode } from "firebase/auth";
 
 const pendingCredentialKey = "krypt_pending_social";
@@ -19,10 +19,10 @@ export function firebaseAuth() {
   return getAuth(getApps().length ? getApp() : initializeApp(config));
 }
 
-export async function registerWithEmail(email, password, username) {
+export async function registerWithEmail(email, password, username, sendVerification = true) {
   const credential = await createUserWithEmailAndPassword(firebaseAuth(), email, password);
   if (username) await updateProfile(credential.user, { displayName: username });
-  await sendEmailVerification(credential.user, verificationSettings());
+  if (sendVerification) await sendEmailVerification(credential.user, verificationSettings());
   return credential.user;
 }
 export async function loginWithEmail(email, password) { return (await signInWithEmailAndPassword(firebaseAuth(), email, password)).user; }
@@ -83,7 +83,12 @@ export async function linkPendingSocialCredential(user) {
     sessionStorage.removeItem(pendingCredentialKey);
   }
 }
-export async function applyEmailVerification(code) { await applyActionCode(firebaseAuth(), code); }
+export async function applyEmailVerification(code) {
+  const auth = firebaseAuth();
+  const action = await checkActionCode(auth, code);
+  await applyActionCode(auth, code);
+  return action.data.email?.toLowerCase();
+}
 export async function refreshVerifiedUser() {
   const user = firebaseAuth().currentUser;
   if (!user) throw new Error("Hãy đăng nhập Firebase trước.");

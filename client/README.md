@@ -87,7 +87,7 @@ Firebase gửi email xác thực cho đăng ký bằng email, ví và mạng xã
 4. Điền cấu hình Web vào `client/.env.local`: `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID`.
 5. Cấu hình Firebase Admin cùng dự án ở backend theo [README backend](../backend/README.md#6-firebase-và-ai-tùy-chọn).
 6. Khởi động lại client/backend, đăng ký rồi kiểm tra email xác thực, kể cả thư rác.
-7. Trong Authentication → Templates, đặt **Action URL** cho email về `http://127.0.0.1:3000/verify-email` khi chạy local hoặc `https://<domain>/verify-email` khi triển khai. Trang này xử lý cả xác thực email, email link và chuyển tiếp mã đặt lại mật khẩu. Xác thực thành công đưa về `/login?verified=1`, không tự đăng nhập KRYPT. Email link cần hostname được Firebase Hosting hỗ trợ/cho phép theo cấu hình dự án.
+7. Trong Authentication → Templates, đặt **Action URL** cho email về `http://127.0.0.1:3000/verify-email` khi chạy local hoặc `https://<domain>/verify-email` khi triển khai. Trang này xử lý cả xác thực email, email link và chuyển tiếp mã đặt lại mật khẩu. Liên kết email mới xác thực xong sẽ đăng nhập KRYPT và đưa vào `/profile`. Email link cần hostname được Firebase Hosting hỗ trợ/cho phép theo cấu hình dự án.
 8. Với Discord, tạo OAuth2 application, đăng ký redirect `http://127.0.0.1:3000/auth/discord/callback` (production dùng đúng domain HTTPS), và điền `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` ở **backend/.env**. Quyền yêu cầu: `identify email`; email Discord phải được xác thực. Không đưa client secret vào client.
 
 Bốn nút Ví MetaMask, Discord, Facebook và Google tự tạo tài khoản khi chưa có. Với ví mới, nhập email rồi ký xác nhận; ví chỉ được gắn sau khi mở email. Nếu email đã có tài khoản, liên kết vào tài khoản đó sau khi chứng minh quyền sở hữu email, giữ nguyên ID/dữ liệu/mật khẩu cũ. Trường hợp Facebook báo email đã thuộc phương thức khác, credential tạm được giữ trong tab tối đa 30 phút để tự liên kết sau bước email; nên mở email trong cùng trình duyệt. Khi mở email trên thiết bị khác, nhập lại email để hoàn tất xác thực.
@@ -141,7 +141,7 @@ Repo dùng [GitHub Actions](../.github/workflows/deploy.yml) để deploy khi co
 
 - `/login` và `/register` hiển thị bốn nút theo lưới 2×2.
 - `/auth/discord/callback` khi thiếu `state`/`code` chuyển về `/login?authError=discord_cancelled`, không trả 404. Tài liệu `/api/openapi.json` có `/api/auth/email/complete` và `/api/auth/discord/authorize`.
-- Dùng email mới cho từng phương thức: chưa mở email thì không có phiên KRYPT; mở liên kết xong về `/login?verified=1`, đăng nhập lại thành công.
+- Dùng email mới cho từng phương thức: chưa mở email thì không có phiên KRYPT; mở liên kết xong tự đăng nhập và vào `/profile`.
 - Tạo tài khoản bằng email trước, rồi dùng cùng email với provider: cuối luồng vẫn một bản ghi `User`, ID và dữ liệu cũ giữ nguyên. Kiểm tra cả Facebook báo credential khác, và ví mới nhập email trùng tài khoản cũ.
 - Đăng nhập lại bằng provider đã liên kết, kiểm tra đăng xuất, gửi lại liên kết, liên kết hết hạn và mở email trên thiết bị khác.
 

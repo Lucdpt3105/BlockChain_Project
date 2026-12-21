@@ -74,7 +74,7 @@ export class FirebaseAuthController {
       if (pending.type !== "VERIFY_IDENTITY" || pending.email !== id.email || !id.verified || !id.password || id.authTime * 1000 < stored.createdAt.getTime() - 5000) {
         res.status(403).json({ error: "Hãy mở liên kết xác thực được gửi đến đúng email." }); return;
       }
-      await prisma.$transaction(async tx => {
+      const verifiedUser = await prisma.$transaction(async tx => {
         const user = await tx.user.findUnique({ where: { id: stored.userId } });
         if (!user || user.accountStatus !== "ACTIVE") throw new Error("ACCOUNT_DISABLED");
         if (user.email !== id.email) throw new Error("UNSUPPORTED_IDENTITY");
@@ -91,13 +91,12 @@ export class FirebaseAuthController {
         }
         const claimed = await tx.authToken.updateMany({ where: { id: stored.id, usedAt: null, expiresAt: { gt: new Date() } }, data: { usedAt: new Date() } });
         if (claimed.count !== 1) throw new Error("UNSUPPORTED_IDENTITY");
-        await tx.user.update({ where: { id: user.id }, data: {
+        return tx.user.update({ where: { id: user.id }, data: {
           firebaseUid: user.firebaseUid || id.uid, emailVerifiedAt: user.emailVerifiedAt || new Date(),
           ...(pending.walletAddress ? { walletAddress: pending.walletAddress, walletLinkedAt: new Date() } : {}),
         } });
       });
-      // Verification returns to /login without issuing an application session.
-      res.json({ success: true });
+      res.json(await issueSession(verifiedUser));
     } catch (error) { fail(res, error); }
   }
 

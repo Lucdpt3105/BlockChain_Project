@@ -11,7 +11,7 @@ Hướng dẫn này dùng code hiện có trong repository: Next.js trên Vercel
 - Với ví mới, người dùng nhập email và ký thông điệp để chứng minh quyền sở hữu ví.
 - Tài khoản mới chưa hoàn tất xác thực email chưa nhận phiên đăng nhập KRYPT.
 - Nếu email đã có tài khoản, luồng liên kết dùng lại hồ sơ cũ sau khi xác minh theo code; giữ ID, nội dung và mật khẩu cũ.
-- Khi xác thực thành công, website chuyển về `/login?verified=1`; người dùng đăng nhập để tiếp tục.
+- Khi xác thực thành công bằng liên kết email mới, website tạo phiên và chuyển thẳng vào `/profile`. Liên kết xác thực cũ có thể cần đăng nhập lại nếu được mở trên thiết bị khác.
 
 Các tài khoản đã liên kết và xác thực trước đó có thể đăng nhập trực tiếp bằng phương thức của mình. Không cần xác thực lại email ở mỗi lần đăng nhập.
 
@@ -143,6 +143,8 @@ Không cần tạo OAuth client trùng lặp khi client Firebase đang dùng đ�
 6. Nếu có phần **Add Platform → Website**, đặt **Site URL** là `https://artkrypt.tech`.
 
 ### 7.2. Đăng ký callback và nối app với Firebase
+
+Trong **Use cases → Facebook Login → Customize → Permissions and features**, tìm quyền **`email`** và bấm **Add**. Kiểm tra `email` và `public_profile` đều có trạng thái cho phép thử nghiệm. Website cần quyền `email` để tạo hoặc liên kết tài khoản; nếu chưa thêm, popup Facebook có thể báo **Invalid Scopes: email** trước khi quay về Firebase.
 
 1. Trong Meta app, mở **Facebook Login → Settings** hoặc mục tùy chỉnh use case Facebook Login.
 2. Bật các tùy chọn Web OAuth theo yêu cầu của dashboard.
@@ -393,7 +395,7 @@ Không mở `GET /api/auth/email/complete` để thử thành công: đây là e
 2. Mở `/register`, điền tên, email, mật khẩu và xác nhận điều khoản.
 3. Hoàn tất đăng ký; kiểm tra hộp thư và spam.
 4. Mở liên kết email mới nhất.
-5. Kiểm tra website về `/login?verified=1`.
+5. Kiểm tra website tự đăng nhập và về `/profile`.
 6. Đăng nhập bằng email/mật khẩu vừa đăng ký.
 
 ### 15.3. Tài khoản mới qua Google, Facebook, Discord
@@ -406,7 +408,7 @@ Lặp lại từng phương thức bằng email thử nghiệm riêng để phâ
 4. Với tài khoản mới, kiểm tra website yêu cầu xác thực email.
 5. Trước khi mở email, kiểm tra chưa truy cập được tính năng yêu cầu phiên KRYPT.
 6. Mở email mới nhất, hoàn tất xác thực.
-7. Kiểm tra chuyển về đăng nhập.
+7. Kiểm tra tự đăng nhập và chuyển về `/profile`.
 8. Đăng nhập lại bằng cùng nhà cung cấp; kiểm tra hồ sơ đúng và lần sau không tạo thêm tài khoản.
 
 Facebook cần thử thêm tài khoản ngoài nhóm Meta app sau khi xuất bản; Discord cần email đã xác thực ở Discord.
@@ -418,7 +420,7 @@ Facebook cần thử thêm tài khoản ngoài nhóm Meta app sau khi xuất b�
 3. Mở `/login`, bấm **Ví MetaMask**.
 4. Cấp quyền kết nối và ký thông điệp đăng nhập khi được yêu cầu.
 5. Nếu chưa có email cho ví, điền ô email xác thực và tiếp tục; giao diện có thể yêu cầu ký lại.
-6. Mở email, hoàn tất xác thực và kiểm tra về đăng nhập.
+6. Mở email, hoàn tất xác thực và kiểm tra tự đăng nhập vào `/profile`.
 7. Đăng nhập lại bằng ví; kiểm tra đúng hồ sơ.
 
 Bài thử đăng nhập chỉ ký thông điệp, không cần gửi giao dịch mint/mua hoặc trả phí gas.
@@ -524,7 +526,7 @@ Khi xem log hoặc gửi thông tin hỗ trợ, dùng mã lỗi, URL không ch�
 - [ ] Firebase Action URL đã đổi sau deploy và email mới mở đúng website.
 - [ ] Đã thử bốn phương thức bằng tài khoản thật.
 - [ ] Đã thử tài khoản mới chưa xác thực không có phiên KRYPT.
-- [ ] Xác thực email xong về đăng nhập và đăng nhập lại thành công.
+- [ ] Xác thực email xong tự đăng nhập và vào `/profile`.
 - [ ] Trùng email giữ nguyên hồ sơ cũ; mật khẩu ban đầu vẫn dùng được.
 - [ ] Đã thử gửi lại email, liên kết đã dùng/hết hạn và luồng quên mật khẩu.
 - [ ] Quota Email Link phù hợp số người dùng dự kiến.
