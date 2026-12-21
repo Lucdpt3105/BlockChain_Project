@@ -57,7 +57,11 @@ Thumbs.db
 .neon
 
 # Local report drafts and supporting assets
-/Myself/BaoCao_Nhom4.docx
+/Myself/*.docx
 /Myself/BaoCao_Nhom4_KRYPT.md
 /Myself/bao-cao-assets/
 /Myself/~$*.docx
+/Myself/ARCHITECTURE-DIAGRAM-BRIEF.md
+/output/report-work/
+/output/ui-review/artkrypt-canva-*.png
+/output/ui-review/Kiến trúc hệ thống ArtKrypt.png

@@ -2,6 +2,7 @@ import { Artwork, SeedOperation } from "@prisma/client";
 import { ethers } from "ethers";
 import { prisma } from "../config/prisma";
 import { provider } from "../config/blockchain";
+import { rpcLogBlockRange } from "../config/rpcProvider";
 import { reconcileArtwork } from "../modules/artworks/chainSync";
 import { priceFor, SeedContext } from "./context";
 
@@ -19,8 +20,9 @@ type ChainEvent = { args: any; transactionHash: string; blockNumber: number };
 async function findEvent(context: SeedContext, operation: Operation): Promise<ChainEvent | null> {
   const filter = (operation.contract.filters as any)[operation.eventName]();
   const latest = await provider.getBlockNumber();
-  for (let start = context.deploymentBlock; start <= latest; start += 2000) {
-    const logs = await operation.contract.queryFilter(filter, start, Math.min(start + 1999, latest));
+  const range = rpcLogBlockRange();
+  for (let start = context.deploymentBlock; start <= latest; start += range) {
+    const logs = await operation.contract.queryFilter(filter, start, Math.min(start + range - 1, latest));
     const found = logs.find(log => log instanceof ethers.EventLog && operation.matches(log));
     if (found instanceof ethers.EventLog) return found;
   }

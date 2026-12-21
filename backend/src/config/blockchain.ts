@@ -5,7 +5,11 @@ import path from "path";
 import { ThrottledRpcProvider } from "./rpcProvider";
 
 const rpcUrl = process.env.RPC_URL || "http://127.0.0.1:8545";
-export const provider = new ThrottledRpcProvider(rpcUrl);
+const fallbackUrls = (process.env.RPC_FALLBACK_URLS || "").split(",").map(url => url.trim()).filter(Boolean);
+export const provider = new ThrottledRpcProvider(rpcUrl, 350, {
+  fallbackUrls,
+  chainId: process.env.CHAIN_ID ? Number(process.env.CHAIN_ID) : undefined,
+});
 
 // Đường dẫn file contract đã được script export tự động
 const contractsDir = path.resolve(__dirname, "../contracts");

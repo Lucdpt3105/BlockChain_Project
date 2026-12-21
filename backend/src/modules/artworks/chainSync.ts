@@ -1,6 +1,7 @@
 import { ethers } from "ethers";
 import { prisma } from "../../config/prisma";
 import { provider, getArtNFTContract, getArtMarketplaceContract } from "../../config/blockchain";
+import { rpcLogBlockRange } from "../../config/rpcProvider";
 
 export async function verifiedReceipt(hash: string, contract: string | string[]) {
   if (!/^0x[0-9a-f]{64}$/i.test(hash || "")) throw new Error("Mã giao dịch không hợp lệ.");
@@ -46,8 +47,9 @@ async function reconcile(id: string) {
   // On restart a full replay restores the cursor without requiring a schema change.
   const from = Math.max(Number(process.env.DEPLOYMENT_BLOCK || 0), (syncedBlocks.get(id) ?? 12) - 12);
   const sales: ethers.EventLog[] = [];
-  for (let start = from; start <= block; start += 2000) {
-    const logs = await market.queryFilter(market.filters.ItemSold(null, null, nft.target), start, Math.min(start + 1999, block));
+  const range = rpcLogBlockRange();
+  for (let start = from; start <= block; start += range) {
+    const logs = await market.queryFilter(market.filters.ItemSold(null, null, nft.target), start, Math.min(start + range - 1, block));
     for (const log of logs) if (log instanceof ethers.EventLog && Number(log.args.tokenId) === artwork.tokenId) sales.push(log);
   }
   const updated = await prisma.$transaction(async tx => {

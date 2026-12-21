@@ -2,7 +2,7 @@ import Providers from "./providers";
 import "../src/index.css";
 import "../src/interior-evolution.css";
 import { siteUrl } from "./lib/seo";
-import { Navbar } from "../src/components/Navbar";
+import { SiteHeader } from "../src/components/SiteHeader";
 import { Footer } from "../src/components/Footer";
 import "../src/site-chrome.css";
 import "../src/eth-transfer.css";
@@ -27,7 +27,7 @@ export default function RootLayout({ children }) {
   return (
     <html lang="vi">
       <body>
-        <Providers><Navbar /><div className="site-content">{children}</div><Footer /></Providers>
+        <Providers><SiteHeader /><div className="site-content">{children}</div><Footer /></Providers>
       </body>
     </html>
   );

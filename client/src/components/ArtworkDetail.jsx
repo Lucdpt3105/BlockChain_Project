@@ -7,7 +7,7 @@ import { FiCopy, FiLink2, FiTag, FiUser, FiLayers, FiExternalLink } from "react-
 import ArtworkPreview from "./ArtworkPreview";
 import BuyArtworkAction from "./BuyArtworkAction";
 import { formatEthPrice } from "../utils/formatEthPrice";
-import { assetUrl } from "../utils/api";
+import { api, assetUrl } from "../utils/api";
 import ArtworkSocial from "./ArtworkSocial";
 import ArtistFollow from "./ArtistFollow";
 
@@ -28,9 +28,32 @@ export default function ArtworkDetail({ artwork }) {
   const router = useRouter();
   const [active, setActive] = useState("description");
   const [showAll, setShowAll] = useState(false);
+  const [historyResult, setHistoryResult] = useState(null);
+  const [historyRetry, setHistoryRetry] = useState(0);
   const ownerAddress = artwork.owner?.walletAddress;
   const contractAddress = artwork.blockchain?.contractAddress;
-  const history = artwork.history || [];
+  const history = historyResult?.history || artwork.history || [];
+  const historyStatus = historyResult?.historyStatus || artwork.historyStatus;
+  const mintTxHash = historyResult?.blockchain?.mintTxHash || artwork.blockchain?.mintTxHash;
+  useEffect(() => {
+    if (!artwork.tokenId || !artwork.historyStatus || artwork.historyStatus === "ready") return;
+    const controller = new AbortController();
+    let timer;
+    let attempts = 0;
+    const refresh = async () => {
+      attempts++;
+      try {
+        const data = await api(`/artworks/${encodeURIComponent(artwork.id)}`, { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        setHistoryResult(data.artwork);
+        if (data.artwork?.historyStatus === "ready") return;
+      } catch { /* Preserve the artwork and the history already loaded. */ }
+      if (!controller.signal.aborted && attempts < 6) timer = setTimeout(refresh, 5000);
+    };
+    timer = setTimeout(refresh, 5000);
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [artwork.id, artwork.updatedAt, artwork.historyStatus, artwork.tokenId, historyRetry]);
+  useEffect(() => { setHistoryResult(null); }, [artwork.id, artwork.updatedAt]);
   const attributes = (artwork.attributes || []).filter(item => item.name !== "Seed Run");
   const exhibited = !artwork.tokenId && artwork.status === "DRAFT";
   const visibleSections = exhibited ? sections.filter(([id]) => id !== "history" && id !== "blockchain") : sections;
@@ -61,8 +84,8 @@ export default function ArtworkDetail({ artwork }) {
       </div>
       <nav className="nft-section-nav" aria-label="Nội dung tác phẩm">{visibleSections.map(([id, label]) => <a key={id} href={`#${id}`} className={active === id ? "active" : ""} onClick={() => setActive(id)}>{label}</a>)}</nav>
       <div className="nft-detail-columns nft-detail-overview"><section id="description"><h2>Mô tả</h2><p>{artwork.description || "Tác phẩm chưa có mô tả."}</p></section><section id="attributes"><h2>Thuộc tính</h2>{attributes.length ? <div className="nft-attributes">{attributes.map((item, index) => <div key={`${item.name}-${index}`}><small>{traits[item.name] || item.name}</small><strong>{item.value}</strong></div>)}</div> : <p>Chưa có thuộc tính metadata.</p>}</section></div>
-      {!exhibited && <div className="nft-detail-columns nft-detail-lower"><section id="history"><h2>Lịch sử giao dịch</h2>{history.length ? <><div className="nft-history-scroll"><table><thead><tr><th>Loại giao dịch</th><th>Giá (ETH)</th><th>Từ</th><th>Đến</th><th>Thời gian</th><th>Tx</th></tr></thead><tbody>{history.slice(0, showAll ? undefined : 6).map(item => <tr key={item.txHash}><td><span className={`nft-history-kind kind-${item.kind?.toLowerCase()}`}>{kinds[item.kind] || item.kind}</span></td><td>{item.price ? formatEthPrice(item.price) : "—"}</td><td><CopyValue value={item.fromAddress} label="địa chỉ gửi" /></td><td><CopyValue value={item.toAddress} label="địa chỉ nhận" /></td><td>{dateText(item.createdAt)}</td><td><CopyValue value={item.txHash} label="mã giao dịch" /></td></tr>)}</tbody></table></div>{history.length > 6 && <button type="button" className="nft-show-more" onClick={() => setShowAll(value => !value)}>{showAll ? "Thu gọn" : `Xem thêm ${history.length - 6} giao dịch`}</button>}</> : <p>Chưa có giao dịch được ghi nhận cho NFT này.</p>}</section>
-        <section id="blockchain"><h2>Thông tin blockchain</h2><div className="nft-chain-card"><div><span>Blockchain / Network</span><strong>{network}</strong></div><div><span>Contract Address</span><CopyValue value={contractAddress} label="địa chỉ contract" /></div><div><span>Token ID</span><strong>#{artwork.tokenId ?? "—"}</strong></div><div><span>Tiêu chuẩn</span><strong>ERC-721</strong></div><div><span>Chain ID</span><strong>{artwork.blockchain?.chainId ?? "—"}</strong></div>{artwork.blockchain?.mintTxHash && <div><span>Tx Mint</span><CopyValue value={artwork.blockchain.mintTxHash} label="mã giao dịch mint" /></div>}{artwork.metadataIpfsCid && <div><span>Token URI</span><span className="nft-chain-uri"><CopyValue value={artwork.metadataIpfsCid} label="Token URI" />{metadataLink(artwork.metadataIpfsCid) && <a href={metadataLink(artwork.metadataIpfsCid)} target="_blank" rel="noreferrer" aria-label="Mở metadata"><FiExternalLink /></a>}</span></div>}</div></section>
+      {!exhibited && <div className="nft-detail-columns nft-detail-lower"><section id="history"><h2>Lịch sử giao dịch</h2>{historyStatus && historyStatus !== "ready" && <p role="status">Lịch sử blockchain có thể chưa đầy đủ. Các giao dịch đã ghi nhận vẫn được hiển thị. <button type="button" className="nft-show-more" onClick={() => setHistoryRetry(value => value + 1)}>Tải thêm lịch sử</button></p>}{history.length ? <><div className="nft-history-scroll"><table><thead><tr><th>Loại giao dịch</th><th>Giá (ETH)</th><th>Từ</th><th>Đến</th><th>Thời gian</th><th>Tx</th></tr></thead><tbody>{history.slice(0, showAll ? undefined : 6).map(item => <tr key={`${item.txHash}:${item.kind}:${item.blockNumber}`}><td><span className={`nft-history-kind kind-${item.kind?.toLowerCase()}`}>{kinds[item.kind] || item.kind}</span></td><td>{item.price ? formatEthPrice(item.price) : "—"}</td><td><CopyValue value={item.fromAddress} label="địa chỉ gửi" /></td><td><CopyValue value={item.toAddress} label="địa chỉ nhận" /></td><td>{dateText(item.createdAt)}</td><td><CopyValue value={item.txHash} label="mã giao dịch" /></td></tr>)}</tbody></table></div>{history.length > 6 && <button type="button" className="nft-show-more" onClick={() => setShowAll(value => !value)}>{showAll ? "Thu gọn" : `Xem thêm ${history.length - 6} giao dịch`}</button>}</> : <p>Chưa có giao dịch được ghi nhận cho NFT này.</p>}</section>
+        <section id="blockchain"><h2>Thông tin blockchain</h2><div className="nft-chain-card"><div><span>Blockchain / Network</span><strong>{network}</strong></div><div><span>Contract Address</span><CopyValue value={contractAddress} label="địa chỉ contract" /></div><div><span>Token ID</span><strong>#{artwork.tokenId ?? "—"}</strong></div><div><span>Tiêu chuẩn</span><strong>ERC-721</strong></div><div><span>Chain ID</span><strong>{artwork.blockchain?.chainId ?? "—"}</strong></div>{mintTxHash && <div><span>Tx Mint</span><CopyValue value={mintTxHash} label="mã giao dịch mint" /></div>}{artwork.metadataIpfsCid && <div><span>Token URI</span><span className="nft-chain-uri"><CopyValue value={artwork.metadataIpfsCid} label="Token URI" />{metadataLink(artwork.metadataIpfsCid) && <a href={metadataLink(artwork.metadataIpfsCid)} target="_blank" rel="noreferrer" aria-label="Mở metadata"><FiExternalLink /></a>}</span></div>}</div></section>
       </div>}
       <ArtworkSocial artworkId={artwork.id} />
     </main>
