@@ -12,6 +12,7 @@ test('two filters decode every supported event and ignore unrelated NFTs; startu
   const marketInterface = new ethers.Interface(require('../src/contracts/ArtMarketplace.json').abi);
   const subscriptions = [];
   const synced = [];
+  const txHash = '0x' + 'a'.repeat(64);
   let fail = true;
   let lookups = 0;
   require.cache[paths[0]] = { exports: { prisma: { artwork: { findUnique: async ({ where }) => {
@@ -27,7 +28,10 @@ test('two filters decode every supported event and ignore unrelated NFTs; startu
       off: async filter => { const index = subscriptions.findIndex(s => s.filter === filter); if (index >= 0) subscriptions.splice(index, 1); },
     },
   } };
-  require.cache[paths[2]] = { exports: { reconcileArtwork: async id => synced.push(id) } };
+  require.cache[paths[2]] = { exports: {
+    verifiedReceipt: async hash => { assert.equal(hash, txHash); return { hash }; },
+    reconcileArtwork: async (id, receipt) => { assert.equal(receipt.hash, txHash); synced.push(id); },
+  } };
   delete require.cache[paths[3]];
   try {
     const { startBlockchainListener } = require(paths[3]);
@@ -41,14 +45,14 @@ test('two filters decode every supported event and ignore unrelated NFTs; startu
     await Promise.all([startBlockchainListener(), startBlockchainListener()]);
     assert.equal(subscriptions.length, 2);
     assert.equal(subscriptions[0].filter.topics[0].length, 4);
-    const emitMarket = (name, values) => subscriptions[0].listener(marketInterface.encodeEventLog(marketInterface.getEvent(name), values));
+    const emitMarket = (name, values) => subscriptions[0].listener({ ...marketInterface.encodeEventLog(marketInterface.getEvent(name), values), transactionHash: txHash });
     emitMarket('ItemListed', [otherAddress, nftAddress, 1, 10]);
     emitMarket('ItemSold', [otherAddress, otherAddress, nftAddress, 2, 10]);
     emitMarket('ItemCanceled', [otherAddress, nftAddress, 3]);
     emitMarket('ListingPriceUpdated', [otherAddress, nftAddress, 4, 20]);
     emitMarket('ItemListed', [otherAddress, otherAddress, 8, 10]);
     emitMarket('ItemSold', [otherAddress, otherAddress, otherAddress, 9, 10]);
-    const emitTransfer = tokenId => subscriptions[1].listener(nftInterface.encodeEventLog(nftInterface.getEvent('Transfer'), [otherAddress, otherAddress, tokenId]));
+    const emitTransfer = tokenId => subscriptions[1].listener({ ...nftInterface.encodeEventLog(nftInterface.getEvent('Transfer'), [otherAddress, otherAddress, tokenId]), transactionHash: txHash });
     emitTransfer(5);
     emitTransfer(99);
     await new Promise(resolve => setImmediate(resolve));

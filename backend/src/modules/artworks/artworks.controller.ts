@@ -199,7 +199,7 @@ export class ArtworksController {
         }
       }
       await prisma.artwork.update({ where: { id }, data: { tokenId, ...(artwork.tokenId ? {} : { status: ArtworkStatus.DRAFT }) } });
-      const updated = await reconcileArtwork(id);
+      const updated = await reconcileArtwork(id, receipt);
       res.json({ success: true, artwork: updated });
     } catch (error: any) {
       res.status(400).json({ error: error.message });
@@ -218,7 +218,7 @@ export class ArtworksController {
       const match = parsedEvents(receipt, nft).some(event => event.name === "Transfer" && Number(event.args.tokenId) === artwork.tokenId && event.args.from.toLowerCase() === req.user!.walletAddress)
         || parsedEvents(receipt, market).some(event => ["ItemListed", "ItemSold", "ItemCanceled", "ListingPriceUpdated"].includes(event.name) && event.args.nftAddress.toLowerCase() === String(nft.target).toLowerCase() && Number(event.args.tokenId) === artwork.tokenId);
       if (!match) throw new Error("Giao dịch không khớp tác phẩm.");
-      res.json({ success: true, artwork: await reconcileArtwork(artwork.id) });
+      res.json({ success: true, artwork: await reconcileArtwork(artwork.id, receipt) });
     } catch (error: any) { res.status(400).json({ error: error.message }); }
   }
 
