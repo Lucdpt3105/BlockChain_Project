@@ -8,6 +8,7 @@ const WalletSignatureSchema = z.object({
   signature: z.string().regex(/^0x[0-9a-fA-F]{130}$/),
   intent: z.enum(["login", "register"]).optional(),
   username: z.string().trim().min(3).max(40).optional(),
+  email: z.string().trim().email().max(254).optional(),
 });
 const emailSchema = z.string().trim().email().max(254).transform(value => value.toLowerCase());
 
@@ -50,7 +51,7 @@ export async function verifyWalletSignature(input) {
       cache: "no-store",
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) return { success: false, error: data.error || "Không thể xác thực chữ ký ví." };
+    if (!response.ok || !data.success) return { ...data, success: false, error: data.error || "Không thể xác thực chữ ký ví." };
     await saveRefreshCookie(data.refreshToken);
     return { success: true, token: data.token, user: data.user };
   } catch {
@@ -101,6 +102,25 @@ export async function exchangeFirebase(input) {
     return { success: true, token: result.token, user: result.user };
   }
   return result;
+}
+
+export async function prepareEmailVerification(email) {
+  const parsed = emailSchema.safeParse(email);
+  if (!parsed.success) return { success: false, error: "Email không hợp lệ." };
+  return backend("/email/prepare", { email: parsed.data });
+}
+
+export async function completeEmailVerification(input) {
+  const parsed = z.object({ ticket: z.string().regex(/^[\w-]{43}$/), idToken: z.string().min(100).max(10_000) }).safeParse(input);
+  if (!parsed.success) return { success: false, error: "Liên kết xác thực không hợp lệ." };
+  return backend("/email/complete", parsed.data);
+}
+
+export async function consumeDiscordToken() {
+  const jar = await cookies();
+  const token = jar.get("artmarket_discord_token")?.value;
+  jar.delete("artmarket_discord_token");
+  return token || null;
 }
 
 async function accessFromCookie() {

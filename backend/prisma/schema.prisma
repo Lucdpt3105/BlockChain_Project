@@ -46,6 +46,7 @@ model User {
   boughtTransactions Transaction[] @relation("BuyerTransactions")
   refreshTokens RefreshToken[]
   authTokens AuthToken[]
+  firebaseIdentities FirebaseIdentity[]
   collections  Collection[]
   verifications ArtworkVerification[]
   evidence AuthorshipEvidence[]
@@ -55,6 +56,15 @@ model User {
   following ArtistFollow[] @relation("Following")
   followers ArtistFollow[] @relation("Followers")
   assistantRequests AssistantRequest[]
+}
+
+model FirebaseIdentity {
+  uid       String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
 }
 
 model AssistantRequest {

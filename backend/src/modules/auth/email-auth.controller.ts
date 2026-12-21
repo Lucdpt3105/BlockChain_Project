@@ -12,7 +12,7 @@ export class EmailAuthController {
     if (!parsed.success) { res.status(400).json({ error: "Email hoặc mật khẩu không hợp lệ." }); return; }
     try {
       const user = await prisma.user.findUnique({ where: { email: parsed.data.email } });
-      if (!user?.passwordHash || user.firebaseUid || !await checkPassword(parsed.data.password, user.passwordHash)) {
+      if (!user?.passwordHash || !await checkPassword(parsed.data.password, user.passwordHash)) {
         res.status(401).json({ error: "Email hoặc mật khẩu không đúng." }); return;
       }
       if (user.accountStatus !== "ACTIVE") { res.status(403).json({ error: "Tài khoản đã bị khóa." }); return; }

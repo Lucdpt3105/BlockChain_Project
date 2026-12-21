@@ -2,6 +2,11 @@
 
 import { getApp, getApps, initializeApp } from "firebase/app";
 import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, verifyPasswordResetCode, confirmPasswordReset, signOut, EmailAuthProvider, linkWithCredential, reauthenticateWithCredential, updatePassword, updateProfile } from "firebase/auth";
+import { GoogleAuthProvider, FacebookAuthProvider, OAuthCredential, signInWithPopup, signInWithCustomToken, sendSignInLinkToEmail, signInWithEmailLink, isSignInWithEmailLink, applyActionCode } from "firebase/auth";
+
+const pendingCredentialKey = "krypt_pending_social";
+const verificationEmailKey = "krypt_verification_email";
+const verificationSettings = () => ({ url: `${window.location.origin}/login?verified=1`, handleCodeInApp: false });
 
 export function firebaseAuth() {
   const config = {
@@ -17,7 +22,7 @@ export function firebaseAuth() {
 export async function registerWithEmail(email, password, username) {
   const credential = await createUserWithEmailAndPassword(firebaseAuth(), email, password);
   if (username) await updateProfile(credential.user, { displayName: username });
-  await sendEmailVerification(credential.user);
+  await sendEmailVerification(credential.user, verificationSettings());
   return credential.user;
 }
 export async function loginWithEmail(email, password) { return (await signInWithEmailAndPassword(firebaseAuth(), email, password)).user; }
@@ -25,14 +30,60 @@ export async function linkEmail(email, password) {
   const user = firebaseAuth().currentUser;
   if (!user) throw new Error("Hãy xác minh danh tính Firebase trước khi liên kết email.");
   const linked = await linkWithCredential(user, EmailAuthProvider.credential(email, password));
-  await sendEmailVerification(linked.user);
+  await sendEmailVerification(linked.user, verificationSettings());
   return linked.user;
 }
 export async function resendVerification() {
   const user = firebaseAuth().currentUser;
   if (!user) throw new Error("Hãy đăng nhập Firebase để gửi lại email xác thực.");
-  await sendEmailVerification(user);
+  await sendEmailVerification(user, verificationSettings());
 }
+
+export async function loginWithSocial(providerName) {
+  const provider = providerName === "google" ? new GoogleAuthProvider() : new FacebookAuthProvider();
+  if (providerName === "facebook") provider.addScope("email");
+  if (providerName === "google") provider.setCustomParameters({ prompt: "select_account" });
+  try { return (await signInWithPopup(firebaseAuth(), provider)).user; }
+  catch (error) {
+    if (error.code === "auth/account-exists-with-different-credential") {
+      const credential = providerName === "google" ? GoogleAuthProvider.credentialFromError(error) : FacebookAuthProvider.credentialFromError(error);
+      if (credential && error.customData?.email) {
+        sessionStorage.setItem(pendingCredentialKey, JSON.stringify({ email: error.customData.email.toLowerCase(), credential: credential.toJSON(), createdAt: Date.now() }));
+        error.requiresEmailLink = true;
+        error.email = error.customData.email;
+      }
+    }
+    throw error;
+  }
+}
+
+export async function loginWithDiscordToken(token) { return (await signInWithCustomToken(firebaseAuth(), token)).user; }
+
+export async function sendIdentityVerification(email, ticket) {
+  const url = new URL("/verify-email", window.location.origin);
+  url.searchParams.set("ticket", ticket);
+  await sendSignInLinkToEmail(firebaseAuth(), email, { url: url.href, handleCodeInApp: true });
+  localStorage.setItem(verificationEmailKey, email);
+}
+
+export const savedVerificationEmail = () => localStorage.getItem(verificationEmailKey) || "";
+export const isIdentityVerificationLink = () => isSignInWithEmailLink(firebaseAuth(), window.location.href);
+export async function finishIdentityVerification(email) {
+  const user = (await signInWithEmailLink(firebaseAuth(), email, window.location.href)).user;
+  localStorage.removeItem(verificationEmailKey);
+  return user;
+}
+export async function linkPendingSocialCredential(user) {
+  const saved = sessionStorage.getItem(pendingCredentialKey);
+  if (saved) {
+    const pending = JSON.parse(saved);
+    if (pending.email === user.email?.toLowerCase() && Date.now() - pending.createdAt < 30 * 60_000) {
+      await linkWithCredential(user, OAuthCredential.fromJSON(pending.credential));
+    }
+    sessionStorage.removeItem(pendingCredentialKey);
+  }
+}
+export async function applyEmailVerification(code) { await applyActionCode(firebaseAuth(), code); }
 export async function refreshVerifiedUser() {
   const user = firebaseAuth().currentUser;
   if (!user) throw new Error("Hãy đăng nhập Firebase trước.");
@@ -62,6 +113,9 @@ export function firebaseError(error) {
     "auth/weak-password": "Mật khẩu chưa đủ mạnh.",
     "auth/expired-action-code": "Liên kết đã hết hạn. Hãy yêu cầu lại.",
     "auth/invalid-action-code": "Liên kết không hợp lệ hoặc đã được sử dụng.",
+    "auth/popup-closed-by-user": "Bạn đã đóng cửa sổ đăng nhập. Hãy thử lại khi sẵn sàng.",
+    "auth/popup-blocked": "Trình duyệt đã chặn cửa sổ đăng nhập. Hãy cho phép cửa sổ bật lên.",
+    "auth/missing-email": "Nhà cung cấp chưa chia sẻ email. Hãy cho phép quyền truy cập email rồi thử lại.",
   };
   return messages[error?.code] || error?.message || "Không thể xác thực. Hãy thử lại.";
 }

@@ -8,7 +8,7 @@ import { jwtSecret } from "../../config/security";
 export const tokenHash = (value: string) => createHash("sha256").update(value).digest("hex");
 export const publicUser = (user: User) => {
   const { passwordHash: _passwordHash, ...safe } = user;
-  return { ...safe, hasPassword: Boolean(user.firebaseEmailEnabled || user.passwordHash), legacyEmail: Boolean(user.passwordHash && !user.firebaseUid) };
+  return { ...safe, hasPassword: Boolean(user.firebaseEmailEnabled || user.passwordHash), legacyEmail: Boolean(user.passwordHash) };
 };
 export const checkPassword = (password: string, hash: string) => bcrypt.compare(password, hash);
 export const accessTokenFor = (user: User) => jwt.sign(

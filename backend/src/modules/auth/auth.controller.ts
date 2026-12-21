@@ -4,6 +4,8 @@ import { generateNonce, SiweMessage } from "siwe";
 import { prisma } from "../../config/prisma";
 import { accessTokenFor as hybridAccessTokenFor, publicUser } from "./auth.service";
 import { AuthenticatedRequest } from "../../common/middlewares/auth.middleware";
+import { z } from "zod";
+import { prepareEmailVerification } from "./email-verification.service";
 
 const refreshTokenLifetimeMs = 7 * 24 * 60 * 60 * 1000;
 const nonces = new Map<string, { expiresAt: number; purpose: "LOGIN" | "LINK"; userId?: string }>();
@@ -80,7 +82,7 @@ export class AuthController {
 
   static async verifySignature(req: Request, res: Response): Promise<void> {
     try {
-      const { message, signature, intent, username } = req.body;
+      const { message, signature, intent, username, email } = req.body;
       if (typeof message !== "string" || typeof signature !== "string") throw new Error("Thiếu chữ ký ví.");
       if (intent !== undefined && intent !== "login" && intent !== "register") throw new Error("Thao tác không hợp lệ.");
       if (intent === "register" && (typeof username !== "string" || !/^[\p{L}\p{N}_ .-]{3,40}$/u.test(username.trim()))) {
@@ -104,16 +106,18 @@ export class AuthController {
 
       const walletAddress = result.data.address.toLowerCase();
       let user = await prisma.user.findUnique({ where: { walletAddress } });
-      if (intent === "register" && user) {
-        res.status(409).json({ error: "Ví này đã được đăng ký. Hãy đăng nhập." });
-        return;
-      }
-      if (intent !== "register" && !user) {
-        res.status(404).json({ error: "Ví này chưa được đăng ký. Hãy tạo tài khoản." });
-        return;
-      }
       if (user && user.accountStatus !== "ACTIVE") { res.status(403).json({ error: "Tài khoản đã bị khóa." }); return; }
-      if (!user) user = await prisma.user.create({ data: { walletAddress, walletLinkedAt: new Date(), username: username.trim() } });
+      if (!user?.emailVerifiedAt) {
+        const parsedEmail = z.string().trim().email().max(254).transform(value => value.toLowerCase()).safeParse(user?.email || email);
+        if (!parsedEmail.success) { res.status(202).json({ success: false, requiresEmail: true, error: "Nhập email để tạo tài khoản bằng ví và nhận liên kết xác thực." }); return; }
+        if (user && !user.email) {
+          const owner = await prisma.user.findUnique({ where: { email: parsedEmail.data } });
+          if (owner && owner.id !== user.id) { res.status(409).json({ error: "Ví đã có hồ sơ riêng. Hãy dùng email khác hoặc liên hệ hỗ trợ để hợp nhất dữ liệu." }); return; }
+          await prisma.user.update({ where: { id: user.id }, data: { email: parsedEmail.data } });
+        }
+        res.status(202).json(await prepareEmailVerification(parsedEmail.data, { walletAddress }, typeof username === "string" ? username.trim() : undefined));
+        return;
+      }
       const token = accessTokenFor(user);
       const refreshToken = await issueRefreshToken(user.id);
       res.json({ success: true, token, refreshToken, user: publicUser(user) });
