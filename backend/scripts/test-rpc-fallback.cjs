@@ -74,6 +74,23 @@ test('adaptive ranges cover every block exactly once and remember endpoint limit
   } finally { provider.destroy(); await node.close(); }
 });
 
+test('pruned history error 4444 retries the unchanged range on a history-capable fallback', async () => {
+  const primary = await fixture(req => ({ body: req.method === 'eth_chainId' ? { result: '0xaa36a7' } : req.method === 'eth_blockNumber' ? { result: '0x123' } : { error: { code: 4444, message: 'pruned history unavailable' } } }));
+  let backupPruned = false;
+  const backup = await fixture(req => ({ body: req.method === 'eth_chainId' ? { result: '0xaa36a7' }
+    : backupPruned ? { error: { code: 4444, message: 'pruned history unavailable' } } : { result: [{ blockNumber: '0xbc4135' }] } }));
+  const request = payload('eth_getLogs', [{ address: '0x1111111111111111111111111111111111111111', fromBlock: '0xbc4135', toBlock: '0xbc54bc' }]);
+  const provider = new ThrottledRpcProvider(primary.url, 0, { fallbackUrls: [backup.url], chainId });
+  try {
+    assert.equal((await provider._send(request))[0].result.length, 1);
+    assert.equal(primary.calls.filter(req => req.method === 'eth_getLogs').length, 1);
+    assert.deepEqual(backup.calls.find(req => req.method === 'eth_getLogs').params, request.params, 'pruned data is not fixed by shrinking the block range');
+    assert.equal((await provider._send(payload('eth_blockNumber')))[0].result, '0x123', 'pruned historical logs do not disable the primary for current state');
+    backupPruned = true;
+    await assert.rejects(provider._send(request), /pruned history unavailable/);
+  } finally { provider.destroy(); await Promise.all([primary.close(), backup.close()]); }
+});
+
 test('wrong-chain backup is skipped and application reverts never trigger fallback', async () => {
   let unavailable = false;
   const primary = await fixture(req => {

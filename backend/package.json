@@ -11,7 +11,7 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc && node scripts/copy-contracts.cjs",
     "check:chain": "node scripts/check-chain.cjs",
-    "test:rpc": "npm run build && node --test scripts/test-rpc-provider.cjs scripts/test-rpc-fallback.cjs scripts/test-blockchain-listener.cjs scripts/test-chain-visible.cjs scripts/test-chain-receipt.cjs",
+    "test:rpc": "npm run build && node --test scripts/test-rpc-provider.cjs scripts/test-rpc-fallback.cjs scripts/test-blockchain-listener.cjs scripts/test-chain-visible.cjs scripts/test-chain-receipt.cjs scripts/test-chain-sync.cjs",
     "test:artwork-detail": "npm run build && node --test scripts/test-artwork-detail.cjs",
     "dev:local": "node scripts/local-server.cjs",
     "test:integration": "node scripts/integration.cjs",

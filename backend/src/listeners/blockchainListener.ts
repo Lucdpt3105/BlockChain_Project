@@ -1,7 +1,7 @@
 import { prisma } from "../config/prisma";
 import { getArtMarketplaceContract, getArtNFTContract, provider } from "../config/blockchain";
 import type { EventFilter, Log } from "ethers";
-import { reconcileArtwork } from "../modules/artworks/chainSync";
+import { reconcileArtwork, verifiedReceipt } from "../modules/artworks/chainSync";
 
 let started = false;
 
@@ -19,13 +19,14 @@ export async function startBlockchainListener(): Promise<void> {
     const nft = getArtNFTContract();
     const market = getArtMarketplaceContract();
     const nftAddress = String(nft.target).toLowerCase();
-    const sync = async (token: bigint | number) => {
+    const sync = async (token: bigint | number, txHash: string) => {
       const tokenId = Number(token);
       if (!Number.isSafeInteger(tokenId)) return;
       try {
         const artwork = await prisma.artwork.findUnique({ where: { tokenId } });
         if (!artwork || await nft.tokenURI(tokenId) !== artwork.metadataIpfsCid) return;
-        await reconcileArtwork(artwork.id);
+        const receipt = await verifiedReceipt(txHash, [nftAddress, String(market.target)]);
+        await reconcileArtwork(artwork.id, receipt);
       } catch (error) { console.error(`[Listener] Token ${tokenId}:`, error); }
     };
     // One OR-topic filter for all marketplace events, instead of four HTTP filters.
@@ -36,12 +37,12 @@ export async function startBlockchainListener(): Promise<void> {
     };
     const marketListener = (log: Log) => {
       const event = market.interface.parseLog(log);
-      if (event && String(event.args.nftAddress).toLowerCase() === nftAddress) void sync(event.args.tokenId);
+      if (event && String(event.args.nftAddress).toLowerCase() === nftAddress) void sync(event.args.tokenId, log.transactionHash);
     };
     const transferFilter = { address: String(nft.target), topics: [nft.interface.getEvent("Transfer")!.topicHash] };
     const transferListener = (log: Log) => {
       const event = nft.interface.parseLog(log);
-      if (event) void sync(event.args.tokenId);
+      if (event) void sync(event.args.tokenId, log.transactionHash);
     };
     for (const subscription of [
       { filter: marketFilter, listener: marketListener },

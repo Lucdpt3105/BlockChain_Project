@@ -22,8 +22,12 @@ function errorText(value: unknown): string {
   return (value instanceof Error ? value.message : "") + JSON.stringify(value);
 }
 
+function isPrunedHistory(value: unknown): boolean {
+  return /pruned history|historical (?:data|state|receipts?).*unavailable|missing trie node/i.test(errorText(value));
+}
+
 function isUnavailable(value: unknown): boolean {
-  return isRateLimit(value) || /\b(?:402|408|500|502|503|504)\b|quota|credit limit|daily.*limit|timeout|timed out|ECONN|ENOTFOUND|EAI_AGAIN|fetch failed|network error/i.test(errorText(value));
+  return isPrunedHistory(value) || isRateLimit(value) || /\b(?:402|408|500|502|503|504)\b|quota|credit limit|daily.*limit|timeout|timed out|ECONN|ENOTFOUND|EAI_AGAIN|fetch failed|network error/i.test(errorText(value));
 }
 
 function isLogRangeLimit(value: unknown): boolean {
@@ -139,7 +143,9 @@ export class ThrottledRpcProvider extends ethers.JsonRpcProvider {
         lastError = error;
         if (this.endpoints.length > 1) {
           const quota = /\b402\b|quota|credit limit|daily.*limit/i.test(errorText(error));
-          endpoint.retryAfter = Date.now() + (quota ? 60 * 60_000 : 30_000);
+          // Missing old history does not make the node unusable for current
+          // state or recent receipts. Do not disable those reads globally.
+          if (!isPrunedHistory(error)) endpoint.retryAfter = Date.now() + (quota ? 60 * 60_000 : 30_000);
           // Only log the endpoint number: URLs may contain private API keys.
           console.warn(`[RPC] Endpoint ${index + 1} unavailable; trying another configured endpoint.`);
         }
