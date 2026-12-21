@@ -4,6 +4,7 @@
   "description": "Backend API for Web3 Art & Photography Marketplace",
   "main": "dist/server.js",
   "scripts": {
+    "test:auth": "npm run build && node --test scripts/test-auth.cjs scripts/test-api.cjs",
     "test:api": "npm run build && node --test scripts/test-api.cjs scripts/test-collections.cjs scripts/test-assistant.cjs scripts/test-assistant-quota.cjs",
     "test:api:postgres": "npm run build && node --test scripts/test-api-postgres.cjs",
     "test:api:ui": "npm run build && node --test scripts/test-swagger-ui.cjs",

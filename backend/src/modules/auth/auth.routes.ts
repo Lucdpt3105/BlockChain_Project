@@ -2,6 +2,7 @@ import { Router } from "express";
 import { AuthController } from "./auth.controller";
 import { EmailAuthController } from "./email-auth.controller";
 import { FirebaseAuthController } from "./firebase-auth.controller";
+import { DiscordAuthController } from "./discord-auth.controller";
 import rateLimit from "express-rate-limit";
 import { authMiddleware } from "../../common/middlewares/auth.middleware";
 
@@ -10,6 +11,10 @@ const emailLimit = rateLimit({ windowMs: 15 * 60_000, limit: 10, standardHeaders
 const walletLimit = rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false });
 
 router.post("/firebase/exchange", emailLimit, FirebaseAuthController.exchange);
+router.post("/email/prepare", emailLimit, FirebaseAuthController.prepareEmail);
+router.post("/email/complete", emailLimit, FirebaseAuthController.completeEmail);
+router.post("/discord/authorize", emailLimit, DiscordAuthController.authorize);
+router.post("/discord/exchange", emailLimit, DiscordAuthController.exchange);
 router.post("/firebase/link", authMiddleware as any, emailLimit, FirebaseAuthController.link as any);
 router.post("/legacy/login", emailLimit, EmailAuthController.login);
 

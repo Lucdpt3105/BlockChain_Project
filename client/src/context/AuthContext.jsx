@@ -48,6 +48,9 @@ export function AuthProvider({ children }) {
       const error = new Error(result.error || "Không thể đăng nhập.");
       error.requiresRegistration = result.requiresRegistration;
       error.code = result.code;
+      error.requiresEmailVerification = result.requiresEmailVerification;
+      error.email = result.email;
+      error.ticket = result.ticket;
       throw error;
     }
     acceptSession(result);

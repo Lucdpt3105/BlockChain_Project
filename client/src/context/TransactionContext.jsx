@@ -132,7 +132,7 @@ export const TransactionsProvider = ({ children }) => {
       return accountRef.current;
     } catch (e) { setError(errorMessage(e)); }
   }, [getProvider, ensureAuthorizedAccount, user]);
-  const signInWithWallet = useCallback(async (intent, username) => {
+  const signInWithWallet = useCallback(async (intent, username, email) => {
     const provider = getProvider();
     const address = await ensureAuthorizedAccount(provider);
     const network = await provider.getNetwork();
@@ -141,8 +141,10 @@ export const TransactionsProvider = ({ children }) => {
     const { nonce } = await api("/auth/nonce");
     const message = messageFor(address, nonce);
     const signature = await signAuthMessage(provider, address, message);
-    const result = await verifyWalletSignature({ message, signature, intent, username });
-    if (!result.success) throw new Error(result.error || "Không thể xác thực ví.");
+    const result = await verifyWalletSignature({ message, signature, intent, username, ...(email ? { email } : {}) });
+    if (!result.success) throw Object.assign(new Error(result.error || "Không thể xác thực ví."), {
+      requiresEmail: result.requiresEmail, requiresEmailVerification: result.requiresEmailVerification, email: result.email, ticket: result.ticket,
+    });
     if (accountRef.current !== address) throw new Error("Ví đã thay đổi. Hãy thử lại.");
     acceptSession(result);
     setNotice(intent === "register" ? "Đã tạo tài khoản." : "Đã đăng nhập.");

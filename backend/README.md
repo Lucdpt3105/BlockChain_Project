@@ -136,12 +136,14 @@ Dùng `backend/.env.example` làm danh sách biến; không commit `.env` và kh
 
 ### Firebase cho tài khoản email
 
-1. Bật Email/Password và cấu hình ứng dụng Web ở Firebase Console theo README client.
+1. Bật Email/Password, Email link, Google và Facebook; cấu hình ứng dụng Web, Authorized domains và Action URL `/verify-email` theo README client.
 2. Lấy thông tin service account của **cùng dự án** và cấu hình riêng ba biến Firebase Admin ở backend.
 3. Giữ private key ở backend; khi lưu trong `.env`, giữ đúng định dạng và ký tự xuống dòng mà mã cấu hình yêu cầu. Không đưa JSON service account vào `client/public` hoặc biến `NEXT_PUBLIC_*`.
 4. Khởi động lại backend/client, thử đăng ký, xác thực email rồi đăng nhập.
 
-Không có Firebase đúng cấu hình thì không coi luồng email đã sẵn sàng; luồng ví là luồng xác thực riêng.
+Đặt `DISCORD_CLIENT_ID` và `DISCORD_CLIENT_SECRET` để bật Discord OAuth2; redirect URI là `${CLIENT_URL}/auth/discord/callback`. Secret chỉ ở backend. Chạy `npm run prisma:generate` và `npx prisma migrate deploy` trước khi khởi động để tạo bảng `FirebaseIdentity` lưu các danh tính liên kết cùng tài khoản. Migration chỉ thêm bảng, không đổi dữ liệu người dùng hiện có.
+
+Tài khoản mới bằng ví/mạng xã hội nhận ticket xác thực 30 phút, chưa nhận JWT/refresh token. Firebase Email Link chứng minh quyền sở hữu email trước khi `/api/auth/email/complete` gắn danh tính/ví và đánh dấu email đã xác thực trong một transaction. Endpoint này không cấp phiên đăng nhập. Nếu email đã có tài khoản, dùng lại ID và giữ mật khẩu cũ; provider tự khai email đã xác thực không đủ để gộp hai hồ sơ. Không có Firebase đúng cấu hình thì luồng tạo tài khoản ví mới cũng chưa sẵn sàng.
 
 ### AI chat
 

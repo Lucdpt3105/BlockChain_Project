@@ -458,6 +458,14 @@ summary { cursor: pointer; min-height: 44px; padding: 12px 0; }
 .auth-divider::before, .auth-divider::after { content: ""; height: 1px; flex: 1; background: #424252; }
 .auth-wallet-button { width: 100%; min-height: 58px; border: 1px solid #484858; border-radius: 12px; background: #121219; display: flex; justify-content: center; align-items: center; gap: 10px; font-weight: 600; }
 .auth-wallet-button:hover:not(:disabled) { border-color: #9facff; background: #1d2034; }
+.auth-provider-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.auth-provider-grid .auth-wallet-button { padding: 12px 8px; font-size: 14px; }
+.auth-provider-grid svg { width: 24px; height: 24px; flex: 0 0 24px; }
+.auth-provider-grid .auth-wallet-button:focus-visible { outline: 2px solid #a5b6ff; outline-offset: 3px; }
+.auth-provider-grid .auth-wallet-button:disabled { opacity: .6; cursor: wait; }
+.auth-discord-icon { color: #8993ff; }
+.auth-facebook-icon { color: #4897ff; }
+.auth-wallet-email { margin-top: 16px; }
 .auth-switch { color: #b6b6c9; text-align: center; font-size: 13px; margin-top: 18px; }
 .auth-footer { min-height: 60px; border-top: 1px solid #3a3a49; display: flex; justify-content: space-between; align-items: center; color: #9293af; font-size: 12px; }
 .auth-error { padding: 12px 14px; border-radius: 8px; background: #4f262b; color: #ffc2c2; font-size: 13px; }
