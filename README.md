@@ -1,190 +1,170 @@
-# ArtMarket
+# ARTKRYPT · Web3
 
-ArtMarket là marketplace học tập để nghệ sĩ giới thiệu tác phẩm, mint NFT, niêm yết và mua bán bằng ví Ethereum thử nghiệm. Ảnh được xử lý và metadata lưu trên IPFS hoặc local storage; thông tin hồ sơ, tác phẩm và bộ sưu tập lưu trong PostgreSQL.
+## 1. Tổng quan đề tài
 
-## Stack
+Đồ án INT1334-3 – Lập trình Web. KRYPT cho phép nghệ sĩ đăng ảnh trưng bày miễn phí, tạo bộ sưu tập và chuyển tác phẩm thành NFT để giao dịch trên Ethereum thử nghiệm. Người xem có thể tìm tranh, bình luận, thích tác phẩm và theo dõi nghệ sĩ.
 
-- **Frontend:** Next.js App Router, React, Tailwind CSS, React Hook Form, Zod.
-- **Backend:** Node.js, Express, TypeScript, REST API.
-- **Database:** PostgreSQL, Prisma ORM.
-- **Blockchain:** Solidity, Hardhat, ethers.js, MetaMask.
-- **Trợ lý dự án:** dịch vụ AI/RAG riêng trong `ai_service/` (tùy chọn khi chạy local).
+[Chạy local](#local) · [API](#api) · [Kiểm thử](#tests) · [Triển khai](#deploy) · [Mở rộng lên 10.000 người dùng](SCALE.md)
 
-Frontend dùng Context API cho trạng thái ví/marketplace. Trang chủ, gallery, hồ sơ nghệ sĩ, tác phẩm và bộ sưu tập được render phía server khi cần dữ liệu mới; trang giới thiệu dùng ISR theo chu kỳ một giờ; các trang hướng dẫn được render tĩnh. Xác thực chữ ký ví được gọi qua Next.js Server Action. Hai form tạo tác phẩm và cập nhật hồ sơ dùng React Hook Form + Zod.
+## 2. Kiến trúc hệ thống
 
-## Yêu cầu môi trường
+![Kiến trúc hệ thống ArtKrypt với các luồng API, xác thực, dữ liệu, blockchain và trợ lý](docs/images/artkrypt-architecture.png)
 
-- Node.js **20.9 trở lên** và npm.
-- Docker Desktop.
-- MetaMask nếu muốn thực hiện giao dịch blockchain.
+*Hình 1. Các thành phần và luồng xử lý chính của ArtKrypt.*
 
-## Chạy local
+### 2.1. Giao diện và vòng đời yêu cầu
 
-Mỗi khối dưới đây chạy trong một terminal riêng. Tại lần cài đầu tiên, chạy `npm install --package-lock=false` trong `client`, `backend` và `smart_contract`. Lockfiles bị bỏ tracking theo yêu cầu của dự án.
+Next.js App Router render các trang công khai như gallery, hồ sơ nghệ sĩ và chi tiết tác phẩm trên máy chủ. Người dùng tương tác với React để lọc tác phẩm, điền biểu mẫu và kết nối ví. Server Actions gọi API cho các thao tác xác thực và quản lý cookie HttpOnly. Khi chạy local, Next.js chuyển tiếp `/api` và `/uploads` tới Express qua `BACKEND_API_URL`.
 
-### 1. PostgreSQL
+### 2.2. API, xác thực và phân quyền
 
-Tại thư mục gốc:
+Express tiếp nhận yêu cầu REST và chia nghiệp vụ theo module Auth, Users, Artworks, Collections, Social, Admin và Assistant. API áp dụng giới hạn tần suất và xác minh access token JWT trên các tuyến được bảo vệ. Các thao tác như sửa bộ sưu tập hoặc duyệt ảnh kiểm tra thêm quyền sở hữu hoặc vai trò ADMIN.
 
-```powershell
-docker compose up -d postgres_db
-```
+Đăng nhập qua Firebase gửi ID token tới Express để đổi lấy phiên của ứng dụng. Khi đăng nhập bằng ví, frontend lấy nonce, MetaMask ký thông điệp SIWE và Express xác minh chữ ký trước khi cấp phiên. Refresh token được lưu dưới dạng hash trong PostgreSQL và xoay vòng khi làm mới phiên.
 
-Docker công bố PostgreSQL ở `127.0.0.1:5433` để tránh đụng PostgreSQL cài sẵn trên Windows. Volume `postgres_data` giữ dữ liệu giữa các lần khởi động.
+### 2.3. Dữ liệu ứng dụng, ảnh và kiểm duyệt
 
-### 2. Hardhat local chain
+PostgreSQL lưu hồ sơ, bộ sưu tập, tương tác, trạng thái kiểm duyệt và thông tin giao dịch đã đồng bộ. Prisma ánh xạ các quan hệ như nghệ sĩ, chủ sở hữu và tác phẩm để API có thể truy vấn gallery và hồ sơ. Ảnh và metadata dùng Pinata/IPFS khi triển khai theo sơ đồ, hoặc lưu trên ổ đĩa khi chạy local. Cloudinary phục vụ ảnh hồ sơ khi được cấu hình.
 
-```powershell
-cd smart_contract
-npm install --package-lock=false
-npm run node -- --hostname 127.0.0.1
-```
+Trong luồng đăng tác phẩm, SHA-256 giúp nhận diện tệp trùng và pHash qua Python ImageHash giúp phát hiện hình tương tự. NSFWJS đánh giá nội dung ảnh, chạy trong backend khi phát triển local hoặc qua dịch vụ Railway trong cấu hình Fly.io. Hồ sơ bị cảnh báo có thể được gửi kèm bằng chứng để admin xem xét. Ảnh chờ duyệt được lưu riêng. Kết quả kiểm tra gắn với tệp gốc và có hiệu lực 24 giờ.
 
-Ở terminal khác:
+### 2.4. Từ tác phẩm trưng bày đến giao dịch NFT
 
-```powershell
-cd smart_contract
-npm run deploy:local
-npm run export:frontend
-```
+1. Nghệ sĩ đăng ảnh tại `/create`. Tác phẩm đủ điều kiện có thể xuất hiện ở `/gallery` ngay ở dạng trưng bày, chưa phát sinh giao dịch hay phí gas.
+2. Khi chuyển tác phẩm thành NFT, chủ tác phẩm liên kết ví rồi ký giao dịch bằng MetaMask. `ArtNFT` xử lý mint và `ArtMarketplace` xử lý niêm yết, mua bán.
+3. Ví gửi giao dịch tới mạng đã chọn. Express dùng kết nối JSON-RPC riêng để kiểm tra biên nhận và đồng bộ sự kiện về PostgreSQL. Chuỗi lưu trạng thái giao dịch và quyền sở hữu NFT. API phục vụ bản dữ liệu đã đồng bộ cho gallery và marketplace.
 
-Hardhat RPC dùng `http://127.0.0.1:8545`, chain ID `31337`. Thêm mạng này vào MetaMask và dùng một tài khoản thử nghiệm do Hardhat cung cấp.
+### 2.5. Trợ lý hỏi đáp theo tài liệu dự án
 
-### 3. Backend và database schema
+Module Assistant kiểm tra hạn mức của người dùng trước khi xử lý câu hỏi. Với Groq, backend tìm theo từ khóa trong `backend/knowledge/`, chọn tối đa bốn mục khớp rồi gửi câu hỏi kèm ngữ cảnh cho mô hình. Môi trường phát triển có thể chạy FastAPI, FAISS và llama.cpp để truy xuất và suy luận cục bộ. Các luồng đăng tác phẩm và giao dịch chạy độc lập với trợ lý.
 
-```powershell
-cd backend
-npm install --package-lock=false
-Copy-Item .env.example .env
-node scripts/local-prisma.cjs db push
-npm run build
-npm run dev:local
-```
+### 2.6. Công nghệ và cấu trúc mã nguồn
 
-Runner local đọc credentials từ container Docker trong bộ nhớ, dùng database tại cổng `5433`, lưu file cục bộ và chạy API ở `http://127.0.0.1:4002`. Không dùng runner local này khi deploy công khai. Kiểm tra API tại `http://127.0.0.1:4002/health`.
-
-### 4. Next.js frontend
-
-```powershell
-cd client
-npm install --package-lock=false
-Copy-Item .env.example .env.local
-npm run dev
-```
-
-Mở `http://127.0.0.1:3000`. Next.js proxy `/api` và `/uploads` sang backend local. Có thể đặt `BACKEND_API_URL` trong `client/.env.local` nếu backend chạy ở địa chỉ khác.
-
-### 5. Trợ lý AI (tùy chọn)
-
-`ai_service/` là dịch vụ Python riêng. Cài các package trong `ai_service/requirements.txt`, cấu hình theo `ai_service/.env.example`, rồi chạy service theo hướng dẫn trong mã nguồn. Frontend và backend marketplace vẫn chạy được khi AI service tắt.
-
-Để dùng Groq khi AI local tắt hoặc lỗi, đặt `GROQ_API_KEY` trong `backend/.env` (có thể đổi `GROQ_MODEL`; mặc định `openai/gpt-oss-20b`). Backend ưu tiên AI local, sau đó gửi câu hỏi cùng đoạn tài liệu dự án liên quan tới Groq. Khóa API chỉ ở backend, không đặt trong frontend. Nếu không cấu hình Groq, widget vẫn báo AI chưa sẵn sàng khi local tắt. Tài liệu fallback nằm trong `backend/knowledge/`; cập nhật thư mục này khi sửa tài liệu gốc ở `ai_service/knowledge/`.
-
-### Chạy toàn bộ local trong một terminal (Windows)
-
-Sau khi `npm install --package-lock=false` trong `client`, `backend`, `smart_contract` và bật Docker Desktop, chạy tại thư mục gốc:
-
-```powershell
-npm run dev:local
-```
-
-Launcher tự bật PostgreSQL, Hardhat, deploy/export contract, chuẩn bị schema, build backend, rồi chạy frontend/backend. Nó chỉ bật AI nếu đã có Python `.venv`, FAISS index, `llama-server` trong PATH và file GGUF. Mở `http://127.0.0.1:3000`. Nhấn `Ctrl+C` để dừng các process ứng dụng; container PostgreSQL được giữ để dùng lần sau. Nếu AI thiếu điều kiện chạy, widget báo AI local chưa sẵn sàng. Xem [hướng dẫn AI](ai_service/README.md) để chuẩn bị thủ công.
-Nếu cổng `3000` hoặc `4002` đã có phiên dev khác, hãy dừng phiên đó trước khi chạy launcher. Khi frontend/backend được đưa lên Internet nhưng AI vẫn chỉ chạy local, widget sẽ báo AI chưa sẵn sàng trừ khi backend được cấu hình một kết nối riêng đến máy local.
-
-## Các trang chính
-
-Đợt tích hợp A1/Dev giữ Creator Studio, bộ lọc/tìm kiếm và SEO. Đã khôi phục xác minh ảnh và kiểm duyệt từ A1 `ad4e89c`: SHA-256, pHash (Python ImageHash) và NSFWJS `MobileNetV2Mid`, áp dụng cho cả trưng bày và tạo NFT. Khi host, đặt `NEXT_PUBLIC_SITE_URL` thành URL HTTPS của frontend.
-
-### Kiểm tra trùng ảnh và nội dung
-
-- Chọn ảnh trên form đăng tác phẩm để tự động kiểm tra. Ảnh trùng/tương đồng hoặc bị NSFWJS cảnh báo phải được admin xem xét trước khi đăng. Nếu kiểm tra lỗi, hệ thống không đăng ảnh.
-- Có thể gửi bằng chứng qua **Chi tiết kiểm tra / Bằng chứng**, xác nhận quyền sử dụng rồi gửi xem xét. Admin xử lý tại `/admin/moderation`, bắt buộc ghi lý do. Phê duyệt thủ công có thể cho phép ảnh bị model cảnh báo (nhằm xử lý kết quả nhận diện nhầm).
-- Khi quay lại form: chọn đúng file gốc, rồi chọn hồ sơ cũ trong danh sách để dùng kết quả đã duyệt. Hồ sơ có thời hạn 24 giờ; duyệt lại gia hạn thêm 24 giờ. File thay đổi phải kiểm tra lại.
-- Ảnh chờ duyệt lưu trong `backend/private-uploads`, không phục vụ công khai. Ảnh động hiện bị từ chối để tránh chỉ kiểm tra khung hình đầu.
-- Cơ chế này bảo vệ API đăng tác phẩm; contract Sepolia hiện tại vẫn dùng mint công khai. Chưa bật `ArtNFTAuthorized`/chữ ký mint của A1 vì cần triển khai contract mới. Model và pHash không bảo đảm nhận diện đúng 100%, và không chứng nhận bản quyền.
-- Tác phẩm cũ cần backfill dấu vân tay. Backfill chỉ lập chỉ mục chống trùng, không tự cấp kết quả kiểm duyệt cho ảnh cũ.
-
-Cài môi trường kiểm tra ảnh một lần trong thư mục `backend` (Windows):
-
-```powershell
-npm install
-python -m venv .venv-verification
-.\.venv-verification\Scripts\python.exe -m pip install -r requirements-verification.txt
-npx prisma generate
-npx prisma db push
-npm run fingerprint:backfill
-```
-
-Ở môi trường đã quản lý migration chuẩn, áp dụng migration `20261215_restore_verification` bằng `prisma migrate deploy` thay cho `db push`. Không reset database để xử lý lệch lịch sử. Linux dùng `.venv-verification/bin/python`; backend tự tìm venv này, hoặc chỉ định `VERIFICATION_PYTHON`. Venv nằm trong dự án, không cần cài thư viện Python toàn cục. Local mặc định chạy NSFWJS trong backend; khi deploy, Fly gọi service NSFW riêng trên Railway theo [hướng dẫn](deploy/railway-nsfw/README.md). Kiểm duyệt độc lập với AI chat/Groq.
-
-Kiểm thử: `cd backend; npm run test:verification` (PostgreSQL Docker local, schema riêng), `npm run test:admin`. Bộ kiểm thử verification giả lập đầu ra model để kiểm tra nhánh lỗi/cảnh báo; bộ admin chạy model thật trên ảnh tổng hợp.
-
-
-| Route | Nội dung | Render |
+| Thành phần | Công nghệ | Vai trò |
 | --- | --- | --- |
-| `/` | Marketplace và kết nối ví | SSR |
-| `/gallery` | Tác phẩm trưng bày và NFT | SSR |
-| `/artworks/[id]` | Chi tiết tác phẩm | SSR, metadata động |
-| `/artists/[walletAddress]` | Hồ sơ nghệ sĩ | SSR |
-| `/collections` và `/collections/[id]` | Bộ sưu tập nghệ sĩ | SSR |
-| `/create` | Đăng trưng bày miễn phí hoặc mint NFT | Client interaction |
-| `/dashboard/profile` | Cập nhật hồ sơ | Client interaction |
-| `/admin` và `/admin/{artworks,categories,collections,users}` | Quản trị nội dung và tài khoản, Tailwind + shadcn/ui | Client interaction, API bảo vệ bằng ADMIN |
-| `/about` | Giới thiệu | ISR, revalidate mỗi giờ |
-| `/how-it-works` | Hướng dẫn sử dụng | Static rendering |
+| [Giao diện](client/) | Next.js 16 App Router, React 19, Tailwind CSS, Radix UI, React Hook Form, Zod | Render gallery và chi tiết tác phẩm trên server, xử lý biểu mẫu và kết nối ví với ethers.js 5 |
+| [API](backend/) | Node.js, Express 4, TypeScript, Prisma 5, ethers.js 6 | Quản lý hồ sơ, tác phẩm, bộ sưu tập, xác minh giao dịch và đồng bộ sự kiện |
+| [Dữ liệu](backend/prisma/schema.prisma) | PostgreSQL, Docker Compose | Lưu dữ liệu ứng dụng và trạng thái giao dịch đã đồng bộ |
+| Xác thực | Sign-In with Ethereum (SIWE), JWT, Firebase Auth, Discord OAuth | Đăng nhập, liên kết ví và phân quyền USER/ADMIN |
+| Kiểm tra ảnh | Multer, Sharp, SHA-256, Python ImageHash, NSFWJS | Tạo ảnh thu nhỏ, phát hiện ảnh trùng hoặc tương tự và cảnh báo nội dung |
+| [Hợp đồng](smart_contract/) | Solidity 0.8.34, OpenZeppelin, Hardhat 3, Ignition, viem | Mint NFT, niêm yết và mua bán |
+| [Trợ lý tùy chọn](ai_service/) | Python, FAISS, llama.cpp, Groq | Trả lời câu hỏi dựa trên tài liệu dự án |
 
-## API chính
+<a id="local"></a>
+## 3. Chạy local trên Windows
 
-Mở **Swagger UI** tại `/api/docs/` trên backend (local mặc định <http://localhost:4000/api/docs/>, runner local dùng cổng `4002`). OpenAPI JSON tại `/api/openapi.json`; hỗ trợ JWT Authorize và Try it out cho các API chính. Xem [hướng dẫn demo và kiểm thử API](backend/API-TESTING.md). Chạy `npm run test:api` trong `backend` để kiểm thử HTTP, bộ sưu tập và quota AI.
+Dùng PowerShell, Git, Node.js 24 kèm npm, Docker Desktop đang chạy và Python 3.12 để kiểm tra ảnh. MetaMask cần cho đăng nhập bằng ví và giao dịch. Trợ lý AI có thể tắt.
 
-- `GET /api/artworks`, `GET /api/artworks/:id`, `POST /api/artworks/upload`, `POST /api/artworks/:id/prepare-mint`, `POST /api/artworks/:id/confirm-mint`, `POST /api/artworks/:id/sync`
-- `GET /api/users/:walletAddress`, `PUT /api/users/profile`; `GET /api/users` dành cho ADMIN.
-- `GET/POST /api/collections`, `GET/PUT/DELETE /api/collections/:id`.
-- `POST/DELETE /api/collections/:id/artworks` để thêm hoặc gỡ tác phẩm khỏi bộ sưu tập.
-- `GET /api/auth/nonce`, `POST /api/auth/verify`, `POST /api/auth/refresh`, `POST /api/auth/logout`.
+### 3.1. Cài đặt lần đầu
 
-Access token JWT sống 15 phút; refresh token được lưu dạng hash trong PostgreSQL, xoay vòng khi làm mới và đặt trong cookie HttpOnly ở Next.js. Vai trò mặc định là `USER`; admin quản lý quyền và trạng thái tài khoản tại `/admin/users`.
-
-Ở `/create`, chọn **Trưng bày miễn phí** để đăng ảnh khi đã đăng nhập, không cần liên kết ví hay trả gas. Ảnh và metadata được lưu trên IPFS, còn tác phẩm hiển thị công khai trong gallery với trạng thái trưng bày; chưa có token và không thể mua bán. Chủ tác phẩm có thể liên kết MetaMask rồi mở trang chi tiết để **Tạo NFT từ tác phẩm này**; sau khi giao dịch mint được xác nhận, NFT có thể được niêm yết. Chọn **Tạo NFT** trong form nếu muốn mint ngay.
-
-## Quản trị nội dung và tài khoản
-
-Giao diện `/admin` sử dụng **Tailwind CSS + shadcn/ui (Radix)**, có tổng quan, tìm kiếm, phân trang, form và hộp xác nhận. Bốn entity được quản trị qua `/api/admin`: Artwork, Category, Collection, User. Artwork dùng lưu trữ/khôi phục; User dùng khóa/mở khóa để bảo toàn lịch sử NFT.
-
-Khi cập nhật từ phiên bản cũ, dừng backend trước rồi chạy trong `backend`:
+Nếu đã có mã nguồn, mở terminal ở thư mục gốc và bỏ qua hai lệnh đầu.
 
 ```powershell
-node scripts/local-prisma.cjs db push --skip-generate
-npm run prisma:generate
-npm run build
+git clone https://github.com/Lucdpt3105/BlockChain_Project.git
+cd BlockChain_Project
+
+npm --prefix backend ci
+npm --prefix client ci
+npm --prefix smart_contract install --package-lock=false
+
+python -m venv backend/.venv-verification
+.\backend\.venv-verification\Scripts\python.exe -m pip install -r backend/requirements-verification.txt
 ```
 
-Cấp quyền cho **một tài khoản đã đăng ký mà bạn chọn**:
+### 3.2. Khởi động từ thư mục gốc
 
 ```powershell
-npm run admin:grant -- --local --email "email-cua-ban@example.com"
-# Hoặc: npm run admin:grant -- --local --wallet "0xDiaChiViCuaBan"
 npm run dev:local
 ```
 
-Đăng nhập lại, mở `/admin` hoặc chọn **Quản trị nội dung** trong menu tài khoản. Không có mật khẩu admin mặc định. Xem [hướng dẫn CRUD, endpoint và kiểm thử](Myself/ADMIN-CRUD.md).
+[Script khởi động](scripts/dev-local.mjs) tạo các tệp cấu hình còn thiếu từ mẫu, bật PostgreSQL, khởi động hoặc dùng lại Hardhat, triển khai hợp đồng và xuất ABI cùng địa chỉ. Sau đó script đồng bộ schema bằng Prisma `db push`, tạo Prisma Client, biên dịch backend và chạy ứng dụng.
 
-## Cấu hình và lưu ý
+| Dịch vụ | Địa chỉ local | Cách kiểm tra |
+| --- | --- | --- |
+| Web | <http://127.0.0.1:3000> | Mở [gallery](http://127.0.0.1:3000/gallery) |
+| Express | <http://127.0.0.1:4002/health> | [Readiness](http://127.0.0.1:4002/ready) trả HTTP 200 khi truy vấn được DB |
+| PostgreSQL | `127.0.0.1:5433` | `docker compose ps` |
+| Hardhat | `http://127.0.0.1:8545` | Thêm mạng vào MetaMask với chain ID `31337` và ký hiệu `ETH` |
 
-- Không commit `.env`, khóa riêng, JWT secret hoặc Pinata credentials. Các file `.env.example` chỉ chứa cấu hình mẫu.
-- `STORAGE_MODE=local` dành cho demo offline; local simulator không tạo dữ liệu IPFS công khai.
-- Smart contract dùng local chain khi demo. Để chạy giao dịch công khai trên Sepolia, deploy và export hai contract theo [hướng dẫn Sepolia](smart_contract/README.md), rồi kiểm tra `npm run check:chain` trong `backend/` trước khi host.
-- Các thao tác marketplace phải hoàn tất giao dịch trên chain; backend xác minh receipt rồi mới đồng bộ dữ liệu.
-- Xem `Myself/Phase.md` và `Myself/Knowledge.md` để đọc kế hoạch và ghi chú thiết kế của nhóm.
+Dùng tài khoản thử nghiệm do Hardhat cấp. Khi khởi động lại node, dữ liệu blockchain trong bộ nhớ mất đi trong khi PostgreSQL vẫn giữ dữ liệu. Nếu NFT cũ không khớp, kiểm tra bằng `npm --prefix backend run seed:status` trước khi tạo dữ liệu mới.
 
-## Deploy Vercel + Fly.io
+Nhấn **Ctrl+C** để dừng các tiến trình do script mở. Dừng riêng PostgreSQL bằng `docker compose stop postgres_db`. Nếu script báo cổng bị chiếm, kiểm tra cả `3000`, `4002`, `8000` và `8080` kể cả khi chưa bật AI.
 
-Bắt đầu tại [`deploy/README.md`](deploy/README.md): API trên Fly, NSFWJS MobileNetV2 riêng trên Railway Free và [dự toán Fly dưới 5 USD/tháng](deploy/BUDGET.md). Fly không nạp model khi dùng remote; local mặc định giữ MobileNetV2Mid.
+### 3.3. Cấu hình và dữ liệu demo
 
-Xem [DEPLOYMENT.md](DEPLOYMENT.md) để cấu hình PostgreSQL, Pinata, Groq, Fly Volume và GitHub Actions. CI/CD chỉ deploy production từ `master` sau kiểm thử; AI local không cần triển khai.
+| Mẫu | Tệp sử dụng | Ghi chú |
+| --- | --- | --- |
+| [backend/.env.example](backend/.env.example) | `backend/.env` | Runner local lấy thông tin DB từ Docker, dùng lưu trữ cục bộ và RPC Hardhat. Cấu hình thêm Firebase, Discord, Cloudinary hoặc Groq nếu cần. |
+| [client/.env.example](client/.env.example) | `client/.env.local` | Để trống `NEXT_PUBLIC_API_URL` để Next.js chuyển tiếp yêu cầu tới `BACKEND_API_URL`. |
+| [ai_service/.env.example](ai_service/.env.example) | `ai_service/.env` | Xem [cách chuẩn bị mô hình GGUF, FAISS và llama-server](ai_service/README.md). Backend có thể dùng `GROQ_API_KEY` khi AI local lỗi hoặc tắt. |
 
-Sau khi deploy, dùng `npm run seed:exhibition` trong backend để thêm tác phẩm trưng bày mẫu (không mint NFT); xem [lệnh seed production và cấp admin](deploy/README.md#dữ-liệu-trưng-bày-mẫu-và-cấp-admin).
+Mở terminal thứ hai tại thư mục gốc khi ứng dụng đang chạy. Chỉ chạy seed trên môi trường demo vì lệnh này ghi vào cả database và blockchain local. Cần Internet để tải ảnh mẫu.
 
-Cả seed local và seed trưng bày dùng tranh thật CC0 từ Cleveland Museum of Art và avatar chân dung public domain từ Wikimedia Commons. Mô tả/bio lưu nguồn và tác giả gốc; tài khoản được ghi rõ là hồ sơ demo. Cần Internet khi tạo mới dữ liệu seed.
+```powershell
+npm --prefix backend run seed:local
+```
 
-Avatar người dùng có thể tải lên Cloudinary từ `/profile/personal` khi backend có `CLOUDINARY_URL`; khóa chỉ nằm ở backend. Gallery hỗ trợ đăng ảnh trưng bày, lọc chủ đề, thích/bình luận tác phẩm và theo dõi nghệ sĩ. Xem [hướng dẫn cấu hình và migration](deploy/README.md#avatar-cloudinary-và-gallery-cộng-đồng).
+Để thử trang quản trị, thay email bên dưới bằng tài khoản đã đăng ký, chạy lệnh rồi đăng nhập lại tại `/admin`. Có thể thay `--email` bằng `--wallet` kèm địa chỉ ví. Xem [hướng dẫn quản trị](Myself/ADMIN-CRUD.md).
+
+```powershell
+npm --prefix backend run admin:grant -- --local --email "ban@example.com"
+```
+
+<a id="api"></a>
+## 4. REST API
+
+Mở [Swagger UI](http://127.0.0.1:4002/api/docs/) để thử API hoặc tải [OpenAPI JSON](http://127.0.0.1:4002/api/openapi.json). Bảng dưới dùng đường dẫn đầy đủ tính từ `http://127.0.0.1:4002`. Với endpoint yêu cầu đăng nhập, gửi header `Authorization: Bearer <access_token>`.
+
+| Chức năng | Phương thức và đường dẫn | Quyền |
+| --- | --- | --- |
+| Đăng nhập ví | `GET /api/auth/nonce`, `POST /api/auth/verify` | Lấy nonce rồi ký thông điệp SIWE |
+| Phiên đăng nhập | `POST /api/auth/refresh`, `POST /api/auth/logout` | Refresh token |
+| Hồ sơ | `GET /api/users/:walletAddress` | Công khai |
+| Tài khoản | `GET /api/users/me`, `PUT /api/users/profile`, `POST /api/users/me/avatar` | Đăng nhập |
+| Gallery và chợ | `GET /api/artworks?page=1&limit=12`, `GET /api/artworks/marketplace`, `GET /api/artworks/:id` | Công khai |
+| Kiểm tra và đăng ảnh | `POST /api/artworks/verifications/check`, `POST /api/artworks/upload` | Đăng nhập, multipart với trường `image` |
+| Mint và đồng bộ | `POST /api/artworks/:id/prepare-mint`, `POST /api/artworks/:id/confirm-mint`, `POST /api/artworks/:id/sync` | Đăng nhập |
+| Xem bộ sưu tập | `GET /api/collections`, `GET /api/collections/:id` | Công khai |
+| Quản lý bộ sưu tập | `POST /api/collections`, `PUT /api/collections/:id`, `DELETE /api/collections/:id` | Đăng nhập, kiểm tra quyền sửa |
+| Thêm hoặc gỡ tranh | `POST /api/collections/:id/artworks`, `DELETE /api/collections/:id/artworks` | Chủ bộ sưu tập |
+| Tương tác | `PUT /api/social/artworks/:id/like`, `POST /api/social/artworks/:id/comments`, `PUT /api/social/artists/:id/follow` | Đăng nhập |
+| Trợ lý | `GET /api/assistant/status` công khai, `GET /api/assistant/quota` và `POST /api/assistant/chat` cần đăng nhập | Theo hạn mức tài khoản khi chat |
+| Quản trị | `GET /api/admin/overview`, `GET /api/admin/users`, `GET /api/artworks/verifications/admin/queue` | ADMIN |
+
+Thử truy vấn đầu tiên trong PowerShell. Kết quả có `artworks`, `total`, `page` và `pages`. Database mới có thể trả danh sách rỗng.
+
+```powershell
+Invoke-RestMethod 'http://127.0.0.1:4002/api/artworks?page=1&limit=12'
+```
+
+<a id="tests"></a>
+## 5. Kiểm thử
+
+Chạy từ thư mục gốc sau khi cài đặt. Bộ kiểm tra ảnh dùng PostgreSQL Docker local và giả lập kết quả mô hình. Xem thêm [kịch bản thử API](backend/API-TESTING.md).
+
+```powershell
+npm --prefix backend run test:api
+npm --prefix backend run test:verification
+npm --prefix backend run test:rpc
+npm --prefix smart_contract test
+npm --prefix client run build
+```
+
+<a id="deploy"></a>
+## 6. Triển khai
+
+![Mô hình triển khai ArtKrypt trên Vercel, Fly.io, Neon và Ethereum Sepolia](docs/images/artkrypt-deployment.png)
+
+*Hình 2. Mô hình triển khai và các đường kết nối tới Ethereum Sepolia.*
+
+Vercel chạy Next.js và Fly.io chạy Express trong container Docker. Backend kết nối Neon PostgreSQL, dùng Fly Volume cho các tệp cần giữ giữa các lần khởi động, đồng thời gọi các dịch vụ xác thực, lưu trữ ảnh, kiểm duyệt và trợ lý theo cấu hình.
+
+RPC của ví dùng để gửi giao dịch. RPC của backend dùng để đọc biên nhận và sự kiện, nên hai đường kết nối có thể hoạt động độc lập. Sơ đồ minh họa Infura làm RPC chính qua `RPC_URL`. Cấu hình Fly.io đặt PublicNode làm điểm dự phòng, chain ID Sepolia là `11155111` và chu kỳ polling là 15 giây. Khi RPC chính gặp lỗi phù hợp như quá hạn mức, timeout hoặc thiếu dữ liệu lịch sử, backend có thể thử RPC dự phòng trên cùng chain.
+
+1. [Triển khai hợp đồng Sepolia](smart_contract/README.md), xuất ABI và địa chỉ, cấu hình RPC cho backend rồi chạy `npm --prefix backend run check:chain`.
+2. Chuẩn bị PostgreSQL, chạy migration theo [hướng dẫn triển khai](DEPLOYMENT.md). Cấu hình Fly.io cho API, Pinata cho IPFS và [Railway cho kiểm duyệt ảnh](deploy/railway-nsfw/README.md). Đặt `JWT_SECRET` riêng cho môi trường triển khai và giữ các khóa bí mật ngoài Git.
+3. Triển khai Next.js lên Vercel, đối chiếu `CLIENT_URL` và `PUBLIC_API_URL` với tên miền thực. Kiểm tra `/ready`, đăng nhập, tải ảnh và thử giao dịch Sepolia. Xem [cấu hình dịch vụ và dữ liệu mẫu](deploy/README.md).
+
+## 7. Hướng cải tiến
+
+Phương án mở rộng lên 10.000 người dùng trình bày giả định về lưu lượng, thứ tự tối ưu và cách kiểm thử tải theo kiến trúc hiện tại. [Xem báo cáo mở rộng hệ thống](SCALE.md).
