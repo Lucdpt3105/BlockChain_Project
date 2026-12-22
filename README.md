@@ -4,7 +4,7 @@
 
 Đồ án INT1334-3 – Lập trình Web. KRYPT cho phép nghệ sĩ đăng ảnh trưng bày miễn phí, tạo bộ sưu tập và chuyển tác phẩm thành NFT để giao dịch trên Ethereum thử nghiệm. Người xem có thể tìm tranh, bình luận, thích tác phẩm và theo dõi nghệ sĩ.
 
-[Chạy local](#local) · [API](#api) · [Kiểm thử](#tests) · [Triển khai](#deploy) · [Mở rộng lên 10.000 người dùng](SCALE.md)
+[Chạy local](#local) · [API](#api) · [Kiểm thử](#tests) · [Triển khai](#deploy) 
 
 ## 2. Kiến trúc hệ thống
 
