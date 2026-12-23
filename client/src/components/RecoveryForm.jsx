@@ -28,7 +28,10 @@ export default function RecoveryForm({ mode }) {
 
   async function execute(task) {
     setBusy(true); setFeedback(""); setError("");
-    try { await task(); setFeedback("Đã hoàn tất. Hãy kiểm tra email hoặc tiếp tục đăng nhập."); }
+    try {
+      const result = await task();
+      setFeedback(result?.message || "Đã hoàn tất. Hãy kiểm tra email hoặc tiếp tục đăng nhập.");
+    }
     catch (cause) { setError(firebaseError(cause)); }
     finally { setBusy(false); }
   }

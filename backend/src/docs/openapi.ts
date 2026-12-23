@@ -29,6 +29,14 @@ operation("get", "/health", "System", "Kiểm tra tiến trình backend");
 operation("get", "/ready", "System", "Kiểm tra kết nối PostgreSQL", false, { responses: { "200": { description: "Database sẵn sàng" }, "503": { description: "Database chưa sẵn sàng" } } });
 operation("get", "/api/auth/nonce", "Auth", "Lấy nonce để ký đăng nhập SIWE", false, { description: "Đăng nhập ví cần ký SIWE bằng ví thật trên giao diện. Swagger không tự ký thay người dùng." });
 operation("post", "/api/auth/firebase/exchange", "Auth", "Đổi Firebase ID token lấy JWT", false, { requestBody: json(object({ idToken: { type: "string", minLength: 100, maxLength: 10000 }, intent: { type: "string", enum: ["login", "register"] }, username: { type: "string", minLength: 3, maxLength: 40 } }, ["idToken"])) });
+operation("post", "/api/auth/send-verification", "Auth", "Gửi email xác thực ArtKrypt", true, {
+  description: "Dùng Firebase ID token trong header Authorization. Email được lấy từ tài khoản Firebase.",
+  responses: { "200": { description: "Đã gửi email hoặc địa chỉ đã được xác thực" }, "401": error, "429": error, "503": error },
+});
+operation("post", "/api/auth/send-password-reset", "Auth", "Yêu cầu đặt lại mật khẩu ArtKrypt", false, {
+  requestBody: json(object({ email: { type: "string", format: "email", maxLength: 254 } }, ["email"])),
+  responses: { "202": { description: "Đã nhận yêu cầu, không tiết lộ tài khoản có tồn tại hay không" }, "400": error, "429": error },
+});
 operation("post", "/api/auth/email/prepare", "Auth", "Chuẩn bị xác thực email và liên kết tài khoản", false, { requestBody: json(object({ email: { type: "string", format: "email" } }, ["email"])), responses: { "202": { description: "Trả ticket để gửi Firebase Email Link; chưa cấp phiên đăng nhập" }, "400": error, "429": error, "503": error } });
 operation("post", "/api/auth/email/complete", "Auth", "Hoàn tất xác thực email; quay lại đăng nhập", false, { requestBody: json(object({ ticket: text, idToken: text }, ["ticket", "idToken"])) });
 operation("post", "/api/auth/discord/authorize", "Auth", "Tạo URL đăng nhập Discord", false, { requestBody: json(object({ state: text }, ["state"])) });

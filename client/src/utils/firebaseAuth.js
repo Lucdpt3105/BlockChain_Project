@@ -1,12 +1,16 @@
 "use client";
 
 import { getApp, getApps, initializeApp } from "firebase/app";
-import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, verifyPasswordResetCode, confirmPasswordReset, signOut, EmailAuthProvider, linkWithCredential, reauthenticateWithCredential, updatePassword, updateProfile, checkActionCode } from "firebase/auth";
+import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, verifyPasswordResetCode, confirmPasswordReset, signOut, EmailAuthProvider, linkWithCredential, reauthenticateWithCredential, updatePassword, updateProfile, checkActionCode } from "firebase/auth";
 import { GoogleAuthProvider, FacebookAuthProvider, OAuthCredential, signInWithPopup, signInWithCustomToken, sendSignInLinkToEmail, signInWithEmailLink, isSignInWithEmailLink, applyActionCode } from "firebase/auth";
+import { api } from "./api";
 
 const pendingCredentialKey = "krypt_pending_social";
 const verificationEmailKey = "krypt_verification_email";
-const verificationSettings = () => ({ url: `${window.location.origin}/login?verified=1`, handleCodeInApp: false });
+
+async function requestVerification(user) {
+  await api("/auth/send-verification", { method: "POST", token: await user.getIdToken(true) });
+}
 
 export function firebaseAuth() {
   const config = {
@@ -22,7 +26,7 @@ export function firebaseAuth() {
 export async function registerWithEmail(email, password, username, sendVerification = true) {
   const credential = await createUserWithEmailAndPassword(firebaseAuth(), email, password);
   if (username) await updateProfile(credential.user, { displayName: username });
-  if (sendVerification) await sendEmailVerification(credential.user, verificationSettings());
+  if (sendVerification) await requestVerification(credential.user);
   return credential.user;
 }
 export async function loginWithEmail(email, password) { return (await signInWithEmailAndPassword(firebaseAuth(), email, password)).user; }
@@ -30,13 +34,13 @@ export async function linkEmail(email, password) {
   const user = firebaseAuth().currentUser;
   if (!user) throw new Error("Hãy xác minh danh tính Firebase trước khi liên kết email.");
   const linked = await linkWithCredential(user, EmailAuthProvider.credential(email, password));
-  await sendEmailVerification(linked.user, verificationSettings());
+  await requestVerification(linked.user);
   return linked.user;
 }
 export async function resendVerification() {
   const user = firebaseAuth().currentUser;
   if (!user) throw new Error("Hãy đăng nhập Firebase để gửi lại email xác thực.");
-  await sendEmailVerification(user, verificationSettings());
+  await requestVerification(user);
 }
 
 export async function loginWithSocial(providerName) {
@@ -95,7 +99,9 @@ export async function refreshVerifiedUser() {
   await user.reload();
   return firebaseAuth().currentUser;
 }
-export async function forgotPassword(email) { await sendPasswordResetEmail(firebaseAuth(), email); }
+export async function forgotPassword(email) {
+  return api("/auth/send-password-reset", { method: "POST", body: { email } });
+}
 export async function resetPassword(code, password) { await verifyPasswordResetCode(firebaseAuth(), code); await confirmPasswordReset(firebaseAuth(), code, password); }
 export async function changePassword(currentPassword, password) {
   const user = firebaseAuth().currentUser;

@@ -113,6 +113,23 @@ const idToken = `${jwtPart({ alg: 'RS256', typ: 'JWT' })}.${jwtPart({ sub: 'fixt
     await page.goto(`${origin}/verify-email?mode=verifyEmail&oobCode=fixture-verification-code`);
     await expect(page.getByRole('status')).toContainText('Email đã xác thực');
     assert.equal(completed, 1);
+    await context.route('**/api/auth/send-verification', route => {
+      assert.equal(route.request().method(), 'POST');
+      assert.equal(route.request().headers().authorization, `Bearer ${idToken}`);
+      return route.fulfill({ json: { success: true } });
+    });
+    await page.getByRole('button', { name: 'Gửi lại email xác thực' }).click();
+    await expect(page.getByRole('status')).toContainText('Đã gửi lại liên kết');
+    const resetMessage = 'Nếu địa chỉ email này có tài khoản ArtKrypt, bạn sẽ nhận được liên kết đặt lại mật khẩu.';
+    await context.route('**/api/auth/send-password-reset', route => {
+      assert.equal(route.request().method(), 'POST');
+      assert.deepEqual(route.request().postDataJSON(), { email });
+      return route.fulfill({ status: 202, json: { success: true, message: resetMessage } });
+    });
+    await page.goto(`${origin}/forgot-password`);
+    await page.getByLabel('Địa chỉ email').fill(email);
+    await page.getByRole('button', { name: 'Gửi liên kết' }).click();
+    await expect(page.getByRole('status')).toHaveText(resetMessage);
     await page.goto(`${origin}/verify-email?mode=resetPassword&oobCode=password-code`);
     await expect(page).toHaveURL(`${origin}/reset-password?oobCode=password-code`);
     await page.goto(`${origin}/auth/discord/callback?state=invalid&code=invalid`);

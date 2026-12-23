@@ -5,9 +5,13 @@ const { randomUUID } = require('node:crypto');
 const { Wallet } = require('ethers');
 const { SiweMessage } = require('siwe');
 const bcrypt = require('bcryptjs');
+const { Resend } = require('resend');
 process.env.JWT_SECRET = randomUUID() + randomUUID();
 process.env.CLIENT_URL = 'http://127.0.0.1:3000';
 process.env.CHAIN_ID = '31337';
+process.env.RESEND_API_KEY = 'fixture-key';
+const verifyLink = 'https://auth.example.com/action?mode=verifyEmail&oobCode=fixture';
+const resetLink = 'https://auth.example.com/action?mode=resetPassword&oobCode=fixture';
 let state;
 const find = (table, where) => state[table].find(row => Object.entries(where).every(([key, value]) => row[key] === value)) || null;
 const createUser = data => {
@@ -45,18 +49,21 @@ const firebase = {
   getUserByEmail: async email => { const row = Object.values(state.records).find(row => row.email === email); if (!row) throw Object.assign(new Error(), { code: 'auth/user-not-found' }); return row; },
   createUser: async data => { state.records[data.uid] = data; return data; },
   createCustomToken: async (uid, claims) => { state.minted = { uid, claims }; return 'custom-token'; },
+  generateEmailVerificationLink: async () => verifyLink,
+  generatePasswordResetLink: async email => { await firebase.getUserByEmail(email); return resetLink; },
 };
 for (const [module, exports] of [['../dist/config/prisma', { prisma }], ['../dist/config/firebase', { firebaseAuth: () => firebase }]]) {
   const id = require.resolve(module); require.cache[id] = { id, filename: id, loaded: true, exports };
 }
 const { FirebaseAuthController: controller } = require('../dist/modules/auth/firebase-auth.controller');
+const { AuthEmailController } = require('../dist/modules/auth/auth-email.controller');
 const { AuthController: walletController } = require('../dist/modules/auth/auth.controller');
 const { EmailAuthController } = require('../dist/modules/auth/email-auth.controller');
 const { DiscordAuthController } = require('../dist/modules/auth/discord-auth.controller');
 beforeEach(() => { state = { users: [], identities: [], tickets: [], refresh: [], tokens: {}, records: {} }; });
-async function call(handler, body) {
+async function call(handler, body, authorization) {
   const response = { statusCode: 200, headers: {}, status(code) { this.statusCode = code; return this; }, json(data) { this.body = data; return this; }, setHeader(key, value) { this.headers[key] = value; } };
-  await handler({ body }, response); return response;
+  await handler({ body, get: name => name === 'Authorization' ? authorization : undefined }, response); return response;
 }
 function identity(provider, email = 'artist@example.com', uid = 'firebase-artist', verified = true, claims = {}) {
   const token = randomUUID().repeat(4);
@@ -152,6 +159,38 @@ test('blocked accounts, unsupported custom identities and missing email cannot s
 test('verified password registration still signs in after the Firebase email-verification link', async () => {
   const result = await call(controller.exchange, { idToken: identity('password'), intent: 'login' });
   assert.equal(result.statusCode, 200); assert.ok(result.body.token); assert.ok(result.body.user.emailVerifiedAt);
+});
+test('branded verification uses the authenticated Firebase email and escapes the fallback link', async t => {
+  const generate = t.mock.method(firebase, 'generateEmailVerificationLink');
+  const send = t.mock.method(Resend.prototype, 'post', async () => ({ data: { id: 'sent' }, error: null }));
+  const verify = t.mock.method(firebase, 'verifyIdToken');
+  assert.equal((await call(AuthEmailController.sendVerification, {})).statusCode, 401);
+  assert.equal((await call(AuthEmailController.sendVerification, {}, 'Bearer expired')).statusCode, 401);
+
+  const token = identity('password', 'artist@example.com', 'firebase-artist', false);
+  const result = await call(AuthEmailController.sendVerification, { email: 'other@example.com' }, `Bearer ${token}`);
+  assert.equal(result.statusCode, 200);
+  assert.deepEqual(verify.mock.calls.at(-1).arguments, [token, true]);
+  assert.deepEqual(generate.mock.calls[0].arguments, ['artist@example.com', { url: process.env.CLIENT_URL }]);
+  const [path, email] = send.mock.calls[0].arguments;
+  assert.equal(path, '/emails');
+  assert.equal(email.to, 'artist@example.com');
+  assert.match(email.html, /mode=verifyEmail&amp;oobCode=fixture/);
+  assert.ok(email.text.includes(verifyLink));
+});
+test('branded password reset returns the same acknowledgement for known and unknown emails', async t => {
+  const generate = t.mock.method(firebase, 'generatePasswordResetLink');
+  const send = t.mock.method(Resend.prototype, 'post', async () => ({ data: { id: 'sent' }, error: null }));
+  identity('password');
+  assert.equal((await call(AuthEmailController.sendPasswordReset, { email: 'invalid' })).statusCode, 400);
+  const known = await call(AuthEmailController.sendPasswordReset, { email: ' Artist@Example.com ' });
+  const unknown = await call(AuthEmailController.sendPasswordReset, { email: 'unknown@example.com' });
+  assert.equal(known.statusCode, 202);
+  assert.equal(unknown.statusCode, 202);
+  assert.deepEqual(unknown.body, known.body);
+  assert.deepEqual(generate.mock.calls[0].arguments, ['artist@example.com', { url: `${process.env.CLIENT_URL}/login` }]);
+  assert.equal(send.mock.callCount(), 1);
+  assert.ok(send.mock.calls[0].arguments[1].text.includes(resetLink));
 });
 test('Discord uses authorization-code exchange, demands verified email and keeps tokens out of URLs', async () => {
   process.env.DISCORD_CLIENT_ID = 'discord-client'; process.env.DISCORD_CLIENT_SECRET = 'discord-secret';
