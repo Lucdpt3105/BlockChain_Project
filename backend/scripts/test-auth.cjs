@@ -176,6 +176,10 @@ test('branded verification uses the authenticated Firebase email and escapes the
   assert.equal(path, '/emails');
   assert.equal(email.to, 'artist@example.com');
   assert.match(email.html, /mode=verifyEmail&amp;oobCode=fixture/);
+  assert.match(email.html, /src="cid:artkrypt-logo"/);
+  assert.equal(email.attachments[0].content_id, 'artkrypt-logo');
+  assert.equal(email.attachments[0].content_type, 'image/png');
+  assert.equal(Buffer.from(email.attachments[0].content, 'base64').subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
   assert.ok(email.text.includes(verifyLink));
 });
 test('branded password reset returns the same acknowledgement for known and unknown emails', async t => {
