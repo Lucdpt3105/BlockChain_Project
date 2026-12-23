@@ -53,6 +53,7 @@ export default function EmailVerificationForm() {
     try {
       if (isIdentityVerificationLink()) {
         setActionLink(true);
+        setEmail(address);
         if (!verificationTicket) { setError("Liên kết thiếu mã xác thực tài khoản. Hãy đăng nhập để gửi lại."); return; }
         if (address) void verify(address, verificationTicket);
       } else if (query.get("mode") === "verifyEmail" && query.get("oobCode")) {

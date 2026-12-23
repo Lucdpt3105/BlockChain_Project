@@ -109,6 +109,16 @@ export function sendVerificationEmail(toEmail: string, verifyLink: string): Prom
   });
 }
 
+export function sendIdentityVerificationEmail(toEmail: string, signInLink: string): Promise<void> {
+  return sendActionEmail(toEmail, {
+    subject: "Xác thực để tiếp tục đăng nhập ArtKrypt",
+    heading: "Xác thực email của bạn",
+    message: "Mở liên kết bên dưới để xác thực địa chỉ email và tiếp tục đăng nhập ArtKrypt.",
+    button: "Xác thực và đăng nhập",
+    link: signInLink,
+  });
+}
+
 export function sendPasswordResetEmail(toEmail: string, resetLink: string): Promise<void> {
   return sendActionEmail(toEmail, {
     subject: "Đặt lại mật khẩu ArtKrypt",

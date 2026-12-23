@@ -1,9 +1,12 @@
 import { Request, Response } from "express";
 import { z } from "zod";
 import { firebaseAuth } from "../../config/firebase";
-import { sendPasswordResetEmail, sendVerificationEmail } from "./email.service";
+import { prisma } from "../../config/prisma";
+import { tokenHash } from "./auth.service";
+import { sendIdentityVerificationEmail, sendPasswordResetEmail, sendVerificationEmail } from "./email.service";
 
-const resetRequest = z.object({ email: z.string().trim().email().max(254).toLowerCase() });
+const emailRequest = z.object({ email: z.string().trim().email().max(254).toLowerCase() });
+const identityRequest = emailRequest.extend({ ticket: z.string().regex(/^[\w-]{43}$/) });
 const resetResponse = {
   success: true,
   message: "Nếu địa chỉ email này có tài khoản ArtKrypt, bạn sẽ nhận được liên kết đặt lại mật khẩu.",
@@ -23,6 +26,38 @@ function errorCode(error: unknown): string {
 }
 
 export class AuthEmailController {
+  static async sendIdentityVerification(req: Request, res: Response): Promise<void> {
+    const parsed = identityRequest.safeParse(req.body);
+    const invalidTicket = "Yêu cầu xác thực không hợp lệ hoặc đã hết hạn. Hãy đăng nhập để gửi lại.";
+    if (!parsed.success) {
+      res.status(400).json({ error: invalidTicket });
+      return;
+    }
+
+    try {
+      const { ticket, email } = parsed.data;
+      const stored = await prisma.authToken.findUnique({ where: { tokenHash: tokenHash(ticket) }, include: { user: true } });
+      if (!stored || stored.usedAt || stored.expiresAt <= new Date() || stored.user.accountStatus !== "ACTIVE" || stored.user.email !== email || !stored.purpose.startsWith("{")) {
+        res.status(400).json({ error: invalidTicket });
+        return;
+      }
+      const pending = JSON.parse(stored.purpose);
+      if (pending.type !== "VERIFY_IDENTITY" || pending.email !== email) {
+        res.status(400).json({ error: invalidTicket });
+        return;
+      }
+
+      const url = new URL("/verify-email", frontendUrl());
+      url.searchParams.set("ticket", ticket);
+      const link = await firebaseAuth().generateSignInWithEmailLink(stored.user.email, { url: url.href, handleCodeInApp: true });
+      await sendIdentityVerificationEmail(stored.user.email, link);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Auth identity verification email failed", errorCode(error) || "delivery or configuration error");
+      res.status(503).json({ error: "Không thể gửi email xác thực lúc này. Hãy thử lại." });
+    }
+  }
+
   static async sendVerification(req: Request, res: Response): Promise<void> {
     const token = req.get("Authorization")?.match(/^Bearer (\S{1,10000})$/i)?.[1];
     if (!token) {
@@ -54,7 +89,7 @@ export class AuthEmailController {
   }
 
   static async sendPasswordReset(req: Request, res: Response): Promise<void> {
-    const parsed = resetRequest.safeParse(req.body);
+    const parsed = emailRequest.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: "Email không hợp lệ." });
       return;

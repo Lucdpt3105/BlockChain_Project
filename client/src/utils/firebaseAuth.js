@@ -2,7 +2,7 @@
 
 import { getApp, getApps, initializeApp } from "firebase/app";
 import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, verifyPasswordResetCode, confirmPasswordReset, signOut, EmailAuthProvider, linkWithCredential, reauthenticateWithCredential, updatePassword, updateProfile, checkActionCode } from "firebase/auth";
-import { GoogleAuthProvider, FacebookAuthProvider, OAuthCredential, signInWithPopup, signInWithCustomToken, sendSignInLinkToEmail, signInWithEmailLink, isSignInWithEmailLink, applyActionCode } from "firebase/auth";
+import { GoogleAuthProvider, FacebookAuthProvider, OAuthCredential, signInWithPopup, signInWithCustomToken, signInWithEmailLink, isSignInWithEmailLink, applyActionCode } from "firebase/auth";
 import { api } from "./api";
 
 const pendingCredentialKey = "krypt_pending_social";
@@ -64,9 +64,7 @@ export async function loginWithSocial(providerName) {
 export async function loginWithDiscordToken(token) { return (await signInWithCustomToken(firebaseAuth(), token)).user; }
 
 export async function sendIdentityVerification(email, ticket) {
-  const url = new URL("/verify-email", window.location.origin);
-  url.searchParams.set("ticket", ticket);
-  await sendSignInLinkToEmail(firebaseAuth(), email, { url: url.href, handleCodeInApp: true });
+  await api("/auth/email/send", { method: "POST", body: { email, ticket } });
   localStorage.setItem(verificationEmailKey, email);
 }
 

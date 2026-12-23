@@ -12,6 +12,7 @@ process.env.CHAIN_ID = '31337';
 process.env.RESEND_API_KEY = 'fixture-key';
 const verifyLink = 'https://auth.example.com/action?mode=verifyEmail&oobCode=fixture';
 const resetLink = 'https://auth.example.com/action?mode=resetPassword&oobCode=fixture';
+const signInLink = 'https://auth.example.com/action?mode=signIn&oobCode=fixture';
 let state;
 const find = (table, where) => state[table].find(row => Object.entries(where).every(([key, value]) => row[key] === value)) || null;
 const createUser = data => {
@@ -32,7 +33,10 @@ const prisma = {
   },
   authToken: {
     create: async ({ data }) => { const row = { id: randomUUID(), createdAt: new Date(), usedAt: null, ...data }; state.tickets.push(row); return row; },
-    findUnique: async ({ where }) => find('tickets', where),
+    findUnique: async ({ where, include }) => {
+      const ticket = find('tickets', where);
+      return ticket && (include?.user ? { ...ticket, user: find('users', { id: ticket.userId }) } : ticket);
+    },
     deleteMany: async () => ({ count: 0 }),
     updateMany: async ({ where, data }) => { const row = state.tickets.find(row => row.id === where.id && row.usedAt === null && row.expiresAt > where.expiresAt.gt); if (!row) return { count: 0 }; Object.assign(row, data); return { count: 1 }; },
   },
@@ -50,6 +54,7 @@ const firebase = {
   createUser: async data => { state.records[data.uid] = data; return data; },
   createCustomToken: async (uid, claims) => { state.minted = { uid, claims }; return 'custom-token'; },
   generateEmailVerificationLink: async () => verifyLink,
+  generateSignInWithEmailLink: async () => signInLink,
   generatePasswordResetLink: async email => { await firebase.getUserByEmail(email); return resetLink; },
 };
 for (const [module, exports] of [['../dist/config/prisma', { prisma }], ['../dist/config/firebase', { firebaseAuth: () => firebase }]]) {
@@ -195,6 +200,33 @@ test('branded password reset returns the same acknowledgement for known and unkn
   assert.deepEqual(generate.mock.calls[0].arguments, ['artist@example.com', { url: `${process.env.CLIENT_URL}/login` }]);
   assert.equal(send.mock.callCount(), 1);
   assert.ok(send.mock.calls[0].arguments[1].text.includes(resetLink));
+});
+test('branded sign-in sends only to the active, unused identity ticket recipient', async t => {
+  const generate = t.mock.method(firebase, 'generateSignInWithEmailLink');
+  const send = t.mock.method(Resend.prototype, 'post', async () => ({ data: { id: 'sent' }, error: null }));
+  const email = 'artist@example.com';
+  const pending = await call(controller.prepareEmail, { email });
+  const request = { email, ticket: pending.body.ticket };
+  assert.equal((await call(AuthEmailController.sendIdentityVerification, { ...request, email: 'other@example.com' })).statusCode, 400);
+  assert.equal((await call(AuthEmailController.sendIdentityVerification, { ...request, ticket: 't'.repeat(43) })).statusCode, 400);
+  assert.equal(send.mock.callCount(), 0);
+
+  assert.equal((await call(AuthEmailController.sendIdentityVerification, request)).statusCode, 200);
+  assert.deepEqual(generate.mock.calls[0].arguments, [email, {
+    url: `${process.env.CLIENT_URL}/verify-email?ticket=${request.ticket}`,
+    handleCodeInApp: true,
+  }]);
+  assert.equal(send.mock.calls[0].arguments[1].to, email);
+  assert.match(send.mock.calls[0].arguments[1].html, /Xác thực và đăng nhập/);
+  assert.ok(send.mock.calls[0].arguments[1].text.includes(signInLink));
+  assert.equal(state.tickets[0].usedAt, null);
+
+  state.tickets[0].expiresAt = new Date(0);
+  assert.equal((await call(AuthEmailController.sendIdentityVerification, request)).statusCode, 400);
+  const second = await call(controller.prepareEmail, { email });
+  assert.equal((await complete(second.body.ticket)).statusCode, 200);
+  assert.equal((await call(AuthEmailController.sendIdentityVerification, { email, ticket: second.body.ticket })).statusCode, 400);
+  assert.equal(generate.mock.callCount(), 1);
 });
 test('Discord uses authorization-code exchange, demands verified email and keeps tokens out of URLs', async () => {
   process.env.DISCORD_CLIENT_ID = 'discord-client'; process.env.DISCORD_CLIENT_SECRET = 'discord-secret';

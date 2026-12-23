@@ -37,7 +37,11 @@ operation("post", "/api/auth/send-password-reset", "Auth", "Yêu cầu đặt l�
   requestBody: json(object({ email: { type: "string", format: "email", maxLength: 254 } }, ["email"])),
   responses: { "202": { description: "Đã nhận yêu cầu, không tiết lộ tài khoản có tồn tại hay không" }, "400": error, "429": error },
 });
-operation("post", "/api/auth/email/prepare", "Auth", "Chuẩn bị xác thực email và liên kết tài khoản", false, { requestBody: json(object({ email: { type: "string", format: "email" } }, ["email"])), responses: { "202": { description: "Trả ticket để gửi Firebase Email Link; chưa cấp phiên đăng nhập" }, "400": error, "429": error, "503": error } });
+operation("post", "/api/auth/email/prepare", "Auth", "Chuẩn bị xác thực email và liên kết tài khoản", false, { requestBody: json(object({ email: { type: "string", format: "email" } }, ["email"])), responses: { "202": { description: "Trả ticket để yêu cầu gửi email xác thực; chưa cấp phiên đăng nhập" }, "400": error, "429": error, "503": error } });
+operation("post", "/api/auth/email/send", "Auth", "Gửi liên kết xác thực và đăng nhập ArtKrypt", false, {
+  requestBody: json(object({ email: { type: "string", format: "email", maxLength: 254 }, ticket: { type: "string", minLength: 43, maxLength: 43 } }, ["email", "ticket"])),
+  responses: { "200": { description: "Đã gửi email đến địa chỉ đã gắn với ticket" }, "400": error, "429": error, "503": error },
+});
 operation("post", "/api/auth/email/complete", "Auth", "Hoàn tất xác thực email; quay lại đăng nhập", false, { requestBody: json(object({ ticket: text, idToken: text }, ["ticket", "idToken"])) });
 operation("post", "/api/auth/discord/authorize", "Auth", "Tạo URL đăng nhập Discord", false, { requestBody: json(object({ state: text }, ["state"])) });
 operation("post", "/api/auth/discord/exchange", "Auth", "Đổi mã OAuth Discord lấy Firebase custom token", false, { requestBody: json(object({ code: text }, ["code"])) });

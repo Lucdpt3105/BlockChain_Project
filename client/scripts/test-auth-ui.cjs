@@ -26,6 +26,10 @@ const idToken = `${jwtPart({ alg: 'RS256', typ: 'JWT' })}.${jwtPart({ sub: 'fixt
       assert.match(body.signature, /^0x[0-9a-f]{130}$/i);
       return json(body.email ? { success: false, requiresEmailVerification: true, email: body.email, ticket } : { success: false, requiresEmail: true, error: 'Nhập email để xác thực tài khoản ví.' }, 202);
     }
+    if (req.url === '/api/auth/email/prepare') {
+      assert.equal(body.email, email);
+      return json({ requiresEmailVerification: true, email, ticket }, 202);
+    }
     if (req.url === '/api/auth/email/complete') {
       assert.equal(body.ticket, ticket); assert.equal(body.idToken, idToken); completed++;
       return json({ success: true, token: 'fixture-app-token', refreshToken: 'fixture-app-refresh', user: { id: 'fixture-account', email, username: 'Artist', role: 'USER' } });
@@ -55,8 +59,8 @@ const idToken = `${jwtPart({ alg: 'RS256', typ: 'JWT' })}.${jwtPart({ sub: 'fixt
       const url = route.request().url();
       const body = route.request().postDataJSON();
       let response;
-      if (url.includes('accounts:sendOobCode')) { assert.equal(body.requestType, 'EMAIL_SIGNIN'); emailsSent++; response = { email }; }
-      else if (url.includes('accounts:resetPassword')) response = { email, requestType: 'VERIFY_EMAIL' };
+      if (url.includes('accounts:resetPassword')) response = { email, requestType: 'VERIFY_EMAIL' };
+      else if (url.includes('accounts:signUp')) response = { localId: 'fixture-user', email, idToken, refreshToken: 'fixture-refresh', expiresIn: '3600' };
       else if (url.includes('accounts:signInWithEmailLink')) response = { localId: 'fixture-user', email, idToken, refreshToken: 'fixture-refresh', expiresIn: '3600', isNewUser: false };
       else if (url.includes('accounts:lookup')) response = { users: [{ localId: 'fixture-user', email, emailVerified: true, providerUserInfo: [{ providerId: 'password', email, rawId: email }], createdAt: String(Date.now()), lastLoginAt: String(Date.now()) }] };
       else if (url.includes('accounts:signInWithIdp')) {
@@ -73,6 +77,12 @@ const idToken = `${jwtPart({ alg: 'RS256', typ: 'JWT' })}.${jwtPart({ sub: 'fixt
       const url = new URL(route.request().url());
       if (url.pathname === '/api/auth/nonce') return route.fulfill({ json: { nonce: 'FixtureNonce12345678' } });
       return route.fulfill({ json: { artworks: [], success: false } });
+    });
+    await context.route('**/api/auth/email/send', route => {
+      assert.equal(route.request().method(), 'POST');
+      assert.deepEqual(route.request().postDataJSON(), { email, ticket });
+      emailsSent++;
+      return route.fulfill({ json: { success: true } });
     });
     const wallet = ethers.Wallet.createRandom();
     await page.exposeFunction('signFixtureMessage', hex => wallet.signMessage(ethers.utils.arrayify(hex)));
@@ -103,8 +113,12 @@ const idToken = `${jwtPart({ alg: 'RS256', typ: 'JWT' })}.${jwtPart({ sub: 'fixt
     await expect(page).toHaveURL(/\/verify-email\?/);
     await expect(page.getByLabel('Email nhận liên kết')).toHaveValue(email);
     assert.equal(walletVerifications, 2); assert.equal(emailsSent, 1);
+    await page.getByRole('button', { name: 'Gửi lại email xác thực' }).click();
+    await expect(page.getByRole('status')).toContainText('Đã gửi lại liên kết');
+    assert.equal(emailsSent, 2);
     await page.evaluate(value => sessionStorage.setItem('krypt_pending_social', JSON.stringify(value)), { email, credential: FacebookAuthProvider.credential('fixture-facebook-access').toJSON(), createdAt: Date.now() });
-    await page.goto(`${origin}/verify-email?ticket=${ticket}&mode=signIn&oobCode=fixture-email-code&apiKey=fixture-key`);
+    const continuation = encodeURIComponent(`${origin}/verify-email?ticket=${ticket}`);
+    await page.goto(`${origin}/verify-email?mode=signIn&oobCode=fixture-email-code&apiKey=fixture-key&continueUrl=${continuation}`);
     await expect(page).toHaveURL(`${origin}/profile`);
     assert.equal(completed, 1);
     assert.equal(socialLinks, 1);
@@ -153,8 +167,17 @@ const idToken = `${jwtPart({ alg: 'RS256', typ: 'JWT' })}.${jwtPart({ sub: 'fixt
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false);
       await page.screenshot({ path: path.join(output, `auth-${pathname.slice(1)}-mobile.png`), fullPage: true });
     }
+    await page.goto(`${origin}/register`);
+    await page.getByLabel('Tên hiển thị').fill('Fixture Artist');
+    await page.getByLabel('Địa chỉ email').fill(email);
+    await page.getByLabel('Mật khẩu', { exact: true }).fill('FixturePass1!');
+    await page.getByLabel('Xác nhận mật khẩu').fill('FixturePass1!');
+    await page.getByRole('checkbox').check();
+    await page.getByRole('button', { name: 'Tạo tài khoản →' }).click();
+    await expect(page).toHaveURL(/\/verify-email\?/);
+    assert.equal(emailsSent, 3);
     assert.deepEqual(errors, []);
-    console.log('Auth UI passed: desktop/mobile 2x2 buttons, wallet email onboarding, email-link auto-login, verification callbacks, Discord state and configuration errors.');
+    console.log('Auth UI passed: registration and wallet email delivery, resend, email-link auto-login, verification callbacks, and Discord checks.');
   } finally {
     if (browser) await browser.close();
     web.kill(); fixture.closeAllConnections(); await new Promise(resolve => fixture.close(resolve));

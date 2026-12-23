@@ -22,6 +22,7 @@ router.post("/send-verification", emailDeliveryLimit, AuthEmailController.sendVe
 router.post("/send-password-reset", emailDeliveryLimit, AuthEmailController.sendPasswordReset);
 router.post("/firebase/exchange", emailLimit, FirebaseAuthController.exchange);
 router.post("/email/prepare", emailLimit, FirebaseAuthController.prepareEmail);
+router.post("/email/send", emailDeliveryLimit, AuthEmailController.sendIdentityVerification);
 router.post("/email/complete", emailLimit, FirebaseAuthController.completeEmail);
 router.post("/discord/authorize", emailLimit, DiscordAuthController.authorize);
 router.post("/discord/exchange", emailLimit, DiscordAuthController.exchange);
