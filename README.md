@@ -4,7 +4,7 @@
 
 Đồ án INT1334-3 – Lập trình Web. KRYPT cho phép nghệ sĩ đăng ảnh trưng bày miễn phí, tạo bộ sưu tập và chuyển tác phẩm thành NFT để giao dịch trên Ethereum thử nghiệm. Người xem có thể tìm tranh, bình luận, thích tác phẩm và theo dõi nghệ sĩ.
 
-[Chạy local](#local) · [API](#api) · [Kiểm thử](#tests) · [Triển khai](#deploy) 
+[Website production](https://artkrypt.tech/) · [API production](#api-production) · [Chạy local](#local) · [Kiểm thử](#tests) · [Triển khai](#deploy)
 
 ## 2. Kiến trúc hệ thống
 
@@ -113,10 +113,37 @@ npm --prefix backend run admin:grant -- --local --email "ban@example.com"
 <a id="api"></a>
 ## 4. REST API
 
-Mở [Swagger UI](http://127.0.0.1:4002/api/docs/) để thử API hoặc tải [OpenAPI JSON](http://127.0.0.1:4002/api/openapi.json). Bảng dưới dùng đường dẫn đầy đủ tính từ `http://127.0.0.1:4002`. Với endpoint yêu cầu đăng nhập, gửi header `Authorization: Bearer <access_token>`.
+<a id="api-production"></a>
+### 4.1. API production
+
+Base URL của API là `https://krypt-backend.fly.dev`. Website trên Vercel dùng tên miền [artkrypt.tech](https://artkrypt.tech/).
+
+| Endpoint | Mục đích |
+| --- | --- |
+| [GET /health](https://krypt-backend.fly.dev/health) | Kiểm tra tiến trình Express có phản hồi |
+| [GET /ready](https://krypt-backend.fly.dev/ready) | Kiểm tra API có kết nối được PostgreSQL |
+| [GET /api/artworks?page=1&limit=12](https://krypt-backend.fly.dev/api/artworks?page=1&limit=12) | Lấy trang đầu của Gallery |
+| [GET /api/artworks/marketplace](https://krypt-backend.fly.dev/api/artworks/marketplace) | Lấy dữ liệu chợ NFT |
+| [GET /api/collections](https://krypt-backend.fly.dev/api/collections) | Lấy các bộ sưu tập công khai |
+| [GET /api/assistant/status](https://krypt-backend.fly.dev/api/assistant/status) | Xem trạng thái và nhà cung cấp trợ lý |
+| [Swagger UI](https://krypt-backend.fly.dev/api/docs/) · [OpenAPI JSON](https://krypt-backend.fly.dev/api/openapi.json) | Xem tài liệu API và thử các endpoint đã được mô tả |
+
+Thử truy vấn Gallery trên production bằng PowerShell. Kết quả có `artworks`, `total`, `page` và `pages`.
+
+```powershell
+$apiBase = 'https://krypt-backend.fly.dev'
+Invoke-RestMethod "$apiBase/api/artworks?page=1&limit=12"
+```
+
+Khi chạy local, dùng base URL `http://127.0.0.1:4002` với cùng đường dẫn. [Swagger UI local](http://127.0.0.1:4002/api/docs/) · [OpenAPI JSON local](http://127.0.0.1:4002/api/openapi.json).
+
+### 4.2. Endpoint theo chức năng
+
+Ghép đường dẫn trong bảng với base URL của môi trường đang dùng. Với endpoint yêu cầu đăng nhập, gửi header `Authorization: Bearer <access_token>` bằng access token KRYPT của môi trường đó.
 
 | Chức năng | Phương thức và đường dẫn | Quyền |
 | --- | --- | --- |
+| Xác thực email và Firebase | `POST /api/auth/email/prepare`, `POST /api/auth/email/complete`, `POST /api/auth/firebase/exchange` | Mã xác thực hoặc Firebase ID token tùy bước |
 | Đăng nhập ví | `GET /api/auth/nonce`, `POST /api/auth/verify` | Lấy nonce rồi ký thông điệp SIWE |
 | Phiên đăng nhập | `POST /api/auth/refresh`, `POST /api/auth/logout` | Refresh token |
 | Hồ sơ | `GET /api/users/:walletAddress` | Công khai |
@@ -130,12 +157,6 @@ Mở [Swagger UI](http://127.0.0.1:4002/api/docs/) để thử API hoặc tải 
 | Tương tác | `PUT /api/social/artworks/:id/like`, `POST /api/social/artworks/:id/comments`, `PUT /api/social/artists/:id/follow` | Đăng nhập |
 | Trợ lý | `GET /api/assistant/status` công khai, `GET /api/assistant/quota` và `POST /api/assistant/chat` cần đăng nhập | Theo hạn mức tài khoản khi chat |
 | Quản trị | `GET /api/admin/overview`, `GET /api/admin/users`, `GET /api/artworks/verifications/admin/queue` | ADMIN |
-
-Thử truy vấn đầu tiên trong PowerShell. Kết quả có `artworks`, `total`, `page` và `pages`. Database mới có thể trả danh sách rỗng.
-
-```powershell
-Invoke-RestMethod 'http://127.0.0.1:4002/api/artworks?page=1&limit=12'
-```
 
 <a id="tests"></a>
 ## 5. Kiểm thử
