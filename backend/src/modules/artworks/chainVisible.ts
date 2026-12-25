@@ -1,14 +1,18 @@
 import { ethers } from "ethers";
 import { prisma } from "../../config/prisma";
 import { getArtNFTContract } from "../../config/blockchain";
+import { isLoopbackRpc } from "../../config/rpcProvider";
 import { reconcileArtwork } from "./chainSync";
 
 export async function currentMintedArtworkIds(): Promise<string[]> {
-  // Public reads must not enqueue a full chain replay per filter/page request.
-  // Receipt confirmation and the listener maintain the production read model.
-  if (process.env.NODE_ENV === "production") {
-    const chainId = Number(process.env.CHAIN_ID);
-    if (!Number.isSafeInteger(chainId) || chainId <= 0) throw new Error("CHAIN_ID must be configured for production artwork visibility.");
+  const chainId = Number(process.env.CHAIN_ID);
+  const localHardhat = process.env.NODE_ENV !== "production" && (!process.env.CHAIN_ID || chainId === 31337)
+    && isLoopbackRpc(process.env.RPC_URL || "http://127.0.0.1:8545") && !process.env.RPC_FALLBACK_URLS?.trim();
+  // Receipt confirmation maintains the read model for remote networks.
+  if (!localHardhat) {
+    if (!Number.isSafeInteger(chainId) || chainId <= 0) {
+      throw new Error("CHAIN_ID must be configured for artwork visibility outside local Hardhat.");
+    }
     const rows = await prisma.artwork.findMany({
       where: {
         tokenId: { not: null }, archivedAt: null,

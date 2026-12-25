@@ -8,11 +8,7 @@ let started = false;
 // Events trigger the same receipt-backed reconciliation used by API and seed.
 // Sales are upserted by their real transaction hash; no synthetic hashes are created.
 export async function startBlockchainListener(): Promise<void> {
-  if (process.env.BLOCKCHAIN_LISTENER_ENABLED === "false") {
-    console.log("[Listener] Background blockchain synchronization is disabled.");
-    return;
-  }
-  if (started) return;
+  if (process.env.BLOCKCHAIN_LISTENER_ENABLED !== "true" || started) return;
   started = true;
   const subscriptions: { filter: EventFilter; listener: (log: Log) => void }[] = [];
   try {

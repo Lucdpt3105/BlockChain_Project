@@ -1,5 +1,9 @@
 import { ethers } from "ethers";
 
+export function isLoopbackRpc(url: string): boolean {
+  return ["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname);
+}
+
 export function rpcPollingInterval(url: string): number {
   const configured = process.env.RPC_POLLING_INTERVAL_MS;
   if (configured !== undefined && configured !== "") {
@@ -9,8 +13,7 @@ export function rpcPollingInterval(url: string): number {
     }
     return value;
   }
-  const local = ["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname);
-  return local ? 15_000 : 60_000;
+  return isLoopbackRpc(url) ? 15_000 : 60_000;
 }
 
 function isRateLimit(value: unknown): boolean {

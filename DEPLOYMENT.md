@@ -34,7 +34,7 @@ fly apps create YOUR-APP
 fly volumes create artmarket_data --region iad --size 1 --app YOUR-APP
 ```
 
-File `backend/fly.toml` cấu hình Ashburn (`iad`), 1 shared CPU, 512 MB RAM, một volume 1 GB. Model MobileNetV2 chạy trên Railway, Fly gọi remote với một lượt kiểm duyệt đồng thời và timeout 60 giây. Machine luôn chạy để duy trì blockchain listener. Giữ 512 MB làm cấu hình khởi đầu; chỉ cân nhắc 256 MB sau khi đo toàn backend với upload/pHash thực tế. Đổi region trên app cũ không tự chuyển volume: phải backup và lập kế hoạch chuyển dữ liệu trước.
+File `backend/fly.toml` cấu hình Ashburn (`iad`), 1 shared CPU, 512 MB RAM, một volume 1 GB. Model MobileNetV2 chạy trên Railway, Fly gọi remote với một lượt kiểm duyệt đồng thời và timeout 60 giây. Machine luôn chạy để phục vụ API. Giữ 512 MB làm cấu hình khởi đầu; chỉ cân nhắc 256 MB sau khi đo toàn backend với upload/pHash thực tế. Đổi region trên app cũ không tự chuyển volume: phải backup và lập kế hoạch chuyển dữ liệu trước.
 
 Chỉ dùng **một Machine** với volume này. Volume không tự đồng bộ giữa nhiều Machine. Khi cần scale phải chuyển bằng chứng sang object storage và xem lại worker/listener.
 
@@ -51,13 +51,14 @@ Chỉ dùng **một Machine** với volume này. Volume không tự đồng bộ
 | `MARKETPLACE_CONTRACT_ADDRESS` | `0x9E825Bf1BaeB55Bc4de15e3ee9B2B8a1d6F39458` |
 | `DEPLOYMENT_BLOCK` | `12337461` |
 
-Backend xếp hàng RPC theo từng process, tắt JSON-RPC batch, giãn request ít nhất 350 ms và retry tối đa 4 lần với thời gian chờ tăng dần khi gặp giới hạn throughput. Listener kiểm tra block mỗi 15 giây. Các yêu cầu đồng bộ cùng artwork đang chạy dùng chung một tác vụ; sau lần thành công, các lần tiếp theo chỉ quét từ mốc đã đồng bộ (lặp lại 12 block). Mốc được giữ trong RAM và được dựng lại từ `DEPLOYMENT_BLOCK` sau khi restart. Cần đặt block triển khai chính xác để tránh quét lịch sử từ block 0. Nhiều backend replica vẫn chia sẻ quota của cùng API key. Nếu giao dịch đã xác nhận, chỉ bấm **Đồng bộ lại**, không gửi giao dịch mới; retry không khắc phục được quota theo ngày đã hết.
 | `PINATA_API_KEY`, `PINATA_SECRET_API_KEY` | Credentials Pinata |
 | `GROQ_API_KEY` | Key Groq, chỉ lưu backend |
 | `GROQ_MODEL` | Model đang dùng thành công ở local |
 | `MODERATION_SERVICE_URL` | `https://YOUR-NSFW.up.railway.app/classify` |
 | `MODERATION_SHARED_SECRET` | Cùng secret ngẫu nhiên ít nhất 32 ký tự ở Railway |
 | `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` | Firebase Admin credentials |
+
+Fly đặt `BLOCKCHAIN_LISTENER_ENABLED=false`. Backend xác minh giao dịch theo transaction hash và tải lịch sử blockchain khi có yêu cầu xem chi tiết. Nếu app Fly đã đặt secret `BLOCKCHAIN_LISTENER_ENABLED=true`, hãy gỡ secret đó để dùng cấu hình trong `fly.toml`. Đặt `DEPLOYMENT_BLOCK` đúng để giới hạn phạm vi đọc lịch sử. Nếu giao dịch đã xác nhận và bước đồng bộ lỗi, bấm **Đồng bộ lại** để gửi lại cùng hash.
 
 Không đặt `AI_BOT_URL`/`AI_BOT_SHARED_SECRET` trên Fly lúc này. Nếu từng đặt, xóa chúng để tránh chờ gọi AI local. `CHAIN_ID=11155111` và `STORAGE_MODE=pinata` đã có trong fly.toml.
 

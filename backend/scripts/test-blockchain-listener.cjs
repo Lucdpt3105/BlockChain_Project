@@ -35,6 +35,9 @@ test('two filters decode every supported event and ignore unrelated NFTs; startu
   delete require.cache[paths[3]];
   try {
     const { startBlockchainListener } = require(paths[3]);
+    delete process.env.BLOCKCHAIN_LISTENER_ENABLED;
+    await startBlockchainListener();
+    assert.equal(subscriptions.length, 0, 'on-demand mode is the default');
     process.env.BLOCKCHAIN_LISTENER_ENABLED = 'false';
     await startBlockchainListener();
     assert.equal(subscriptions.length, 0);
